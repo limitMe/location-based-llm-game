@@ -42,6 +42,11 @@ export function WorldOverview({ snapshot }: { snapshot: GameSnapshotResponse }) 
         <div className="section-heading">
           <span className="section-index">01</span>
           <h3>{theme.terms.world}大势</h3>
+          {currentState.updatedAtTurn > 0 && (
+            <span className="section-count">
+              截至第 {currentState.updatedAtTurn} {theme.terms.turn}
+            </span>
+          )}
         </div>
         <p className="narrative">{currentState.narrative || '世界尚未写下第一笔。'}</p>
         {currentState.keyFacts.length > 0 && (

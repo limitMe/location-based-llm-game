@@ -8,6 +8,8 @@ import {
 import { ThemePublicManifestSchema } from './theme.js';
 import {
   ClaimPolicySchema,
+  DraftOrderSchema,
+  GamePhaseSchema,
   HistoryEntryDTOSchema,
   PlayerDTOSchema,
   CityDTOSchema,
@@ -15,6 +17,8 @@ import {
   ItemDTOSchema,
   CurrentStateSchema,
   GameInfoSchema,
+  MyOrderStateSchema,
+  TurnConfirmationSchema,
   TurnSnapshotSchema,
 } from './entities.js';
 
@@ -123,6 +127,51 @@ export const SnapshotQuerySchema = z
     historyBeforeTurn: z.coerce.number().int().min(1).optional(),
   })
   .openapi('SnapshotQuery');
+
+// ---------------------------------------------------------------------------
+// Turn orders (draft + confirmation)
+// ---------------------------------------------------------------------------
+
+export const PutOrdersRequestSchema = z
+  .object({
+    orders: z.array(DraftOrderSchema).max(500),
+  })
+  .strict()
+  .openapi('PutOrdersRequest');
+export type PutOrdersRequest = z.infer<typeof PutOrdersRequestSchema>;
+
+export const OrderDraftResponseSchema = z
+  .object({
+    turnNumber: z.number().int(),
+    revision: z.number().int().min(0),
+    orders: z.array(DraftOrderSchema),
+    confirmedAt: IsoDateTimeSchema.nullable(),
+    confirmedOrders: z.array(DraftOrderSchema).nullable(),
+    maxOrderChars: z.number().int().positive(),
+  })
+  .openapi('OrderDraftResponse');
+export type OrderDraftResponse = z.infer<typeof OrderDraftResponseSchema>;
+
+export const ConfirmOrdersRequestSchema = z
+  .object({
+    revision: z.number().int().min(0),
+  })
+  .strict()
+  .openapi('ConfirmOrdersRequest');
+export type ConfirmOrdersRequest = z.infer<typeof ConfirmOrdersRequestSchema>;
+
+export const ConfirmOrdersResponseSchema = z
+  .object({
+    turnNumber: z.number().int(),
+    phase: GamePhaseSchema,
+    deadlineAt: IsoDateTimeSchema.nullable(),
+    confirmation: TurnConfirmationSchema,
+    myOrder: MyOrderStateSchema,
+    stateVersion: z.number().int(),
+    serverTime: IsoDateTimeSchema,
+  })
+  .openapi('ConfirmOrdersResponse');
+export type ConfirmOrdersResponse = z.infer<typeof ConfirmOrdersResponseSchema>;
 
 // ---------------------------------------------------------------------------
 // SSE event contracts

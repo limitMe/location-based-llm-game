@@ -450,6 +450,168 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{gameId}/turns/{turn}/orders/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace my draft orders for a turn (optimistic lock via If-Match revision) */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "if-match": string;
+                };
+                path: {
+                    gameId: string;
+                    turn: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutOrdersRequest"];
+                };
+            };
+            responses: {
+                /** @description Draft replaced */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderDraftResponse"];
+                    };
+                };
+                /** @description Invalid input or missing If-Match header */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Missing, expired or revoked session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Device is not bound to a player */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description REVISION_CONFLICT or TURN_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{gameId}/turns/{turn}/orders/me/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock my current draft revision and confirm it (empty orders = standby) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "idempotency-key"?: string;
+                };
+                path: {
+                    gameId: string;
+                    turn: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmOrdersRequest"];
+                };
+            };
+            responses: {
+                /** @description Confirmation recorded */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConfirmOrdersResponse"];
+                    };
+                };
+                /** @description Invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Missing, expired or revoked session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Device is not bound to a player */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description REVISION_CONFLICT, TURN_CLOSED or IDEMPOTENCY_CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games/{gameId}/me/devices": {
         parameters: {
             query?: never;
@@ -1146,6 +1308,21 @@ export interface components {
             /** @enum {string} */
             verdict: "executed" | "partial" | "rejected";
             reason: string;
+            /**
+             * Format: uuid
+             * @description UUIDv7 identifier generated by the server.
+             * @example 01937b7c-3d2e-7a4b-8c5d-6e7f8091a2b3
+             */
+            playerId?: string;
+            playerName?: string;
+            /**
+             * Format: uuid
+             * @description UUIDv7 identifier generated by the server.
+             * @example 01937b7c-3d2e-7a4b-8c5d-6e7f8091a2b3
+             */
+            unitId?: string;
+            unitName?: string;
+            orderText?: string;
         };
         HistoryEntry: {
             /**
@@ -1178,6 +1355,10 @@ export interface components {
             entries: components["schemas"]["HistoryEntry"][];
             nextBeforeTurn: number | null;
         };
+        TurnConfirmation: {
+            confirmed: number;
+            total: number;
+        };
         DraftOrder: {
             orderId: string;
             /**
@@ -1187,6 +1368,17 @@ export interface components {
              */
             unitId: string;
             text: string;
+        };
+        MyOrderState: {
+            revision: number;
+            orders: components["schemas"]["DraftOrder"][];
+            /**
+             * Format: date-time
+             * @description ISO-8601 timestamp with timezone.
+             * @example 2026-12-15T08:00:00.000Z
+             */
+            confirmedAt: string | null;
+            confirmedOrders: components["schemas"]["DraftOrder"][] | null;
         };
         TurnSnapshot: {
             number: number;
@@ -1198,21 +1390,9 @@ export interface components {
              * @example 2026-12-15T08:00:00.000Z
              */
             deadlineAt: string | null;
-            confirmation: {
-                confirmed: number;
-                total: number;
-            };
-            myOrder: {
-                revision: number;
-                orders: components["schemas"]["DraftOrder"][];
-                /**
-                 * Format: date-time
-                 * @description ISO-8601 timestamp with timezone.
-                 * @example 2026-12-15T08:00:00.000Z
-                 */
-                confirmedAt: string | null;
-                confirmedOrders: components["schemas"]["DraftOrder"][] | null;
-            };
+            maxOrderChars: number;
+            confirmation: components["schemas"]["TurnConfirmation"];
+            myOrder: components["schemas"]["MyOrderState"];
         };
         GameSnapshotResponse: {
             stateVersion: number;
@@ -1241,6 +1421,45 @@ export interface components {
             currentState: components["schemas"]["CurrentState"];
             history: components["schemas"]["SnapshotHistory"];
             turn: components["schemas"]["TurnSnapshot"];
+        };
+        OrderDraftResponse: {
+            turnNumber: number;
+            revision: number;
+            orders: components["schemas"]["DraftOrder"][];
+            /**
+             * Format: date-time
+             * @description ISO-8601 timestamp with timezone.
+             * @example 2026-12-15T08:00:00.000Z
+             */
+            confirmedAt: string | null;
+            confirmedOrders: components["schemas"]["DraftOrder"][] | null;
+            maxOrderChars: number;
+        };
+        PutOrdersRequest: {
+            orders: components["schemas"]["DraftOrder"][];
+        };
+        ConfirmOrdersResponse: {
+            turnNumber: number;
+            /** @enum {string} */
+            phase: "frozen" | "collecting" | "resolving" | "failed";
+            /**
+             * Format: date-time
+             * @description ISO-8601 timestamp with timezone.
+             * @example 2026-12-15T08:00:00.000Z
+             */
+            deadlineAt: string | null;
+            confirmation: components["schemas"]["TurnConfirmation"];
+            myOrder: components["schemas"]["MyOrderState"];
+            stateVersion: number;
+            /**
+             * Format: date-time
+             * @description ISO-8601 timestamp with timezone.
+             * @example 2026-12-15T08:00:00.000Z
+             */
+            serverTime: string;
+        };
+        ConfirmOrdersRequest: {
+            revision: number;
         };
         Device: {
             /**

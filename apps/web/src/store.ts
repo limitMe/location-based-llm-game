@@ -6,6 +6,7 @@ export type AuthStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type ConnectionStatus = 'idle' | 'connecting' | 'online' | 'reconnecting' | 'offline';
 export type DrawerSnap = 'peek' | 'half' | 'full';
 export type EntitySelection = { kind: 'city' | 'unit' | 'item'; id: string };
+export type DrawerTab = 'overview' | 'orders' | 'history';
 
 export interface GeoFix {
   lat: number;
@@ -45,12 +46,16 @@ interface AppStore {
   // UI
   selected: EntitySelection | null;
   drawerSnap: DrawerSnap;
+  drawerTab: DrawerTab;
+  orderFocusUnitId: string | null;
   deviceSheetOpen: boolean;
   connection: ConnectionStatus;
 
   selectEntity(kind: EntitySelection['kind'], id: string): void;
   clearSelection(): void;
   setDrawerSnap(snap: DrawerSnap): void;
+  setDrawerTab(tab: DrawerTab): void;
+  setOrderFocusUnitId(unitId: string | null): void;
   setDeviceSheetOpen(open: boolean): void;
   setConnection(connection: ConnectionStatus): void;
   dismissNotice(): void;
@@ -77,6 +82,8 @@ export const useAppStore = create<AppStore>((set) => ({
 
   selected: null,
   drawerSnap: 'half',
+  drawerTab: 'overview',
+  orderFocusUnitId: null,
   deviceSheetOpen: false,
   connection: 'idle',
 
@@ -87,6 +94,8 @@ export const useAppStore = create<AppStore>((set) => ({
     })),
   clearSelection: () => set({ selected: null }),
   setDrawerSnap: (snap) => set({ drawerSnap: snap }),
+  setDrawerTab: (tab) => set({ drawerTab: tab }),
+  setOrderFocusUnitId: (unitId) => set({ orderFocusUnitId: unitId }),
   setDeviceSheetOpen: (open) => set({ deviceSheetOpen: open }),
   setConnection: (connection) => set({ connection }),
   dismissNotice: () => set({ notice: null }),

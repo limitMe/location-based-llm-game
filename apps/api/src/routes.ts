@@ -2,8 +2,10 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   ClaimRequestSchema,
+  ConfirmOrdersRequestSchema,
   CreatePairingRequestSchema,
   CreateSessionRequestSchema,
+  PutOrdersRequestSchema,
   RegisterDeviceRequestSchema,
   SnapshotQuerySchema,
   UuidSchema,
@@ -11,6 +13,7 @@ import {
   z,
 } from '@geo/contracts';
 import { normalizePairingCode } from '@geo/core';
+import { dispatchJobs, type JobDispatcher } from '@geo/engine';
 import {
   deviceBindings,
   devices,
@@ -37,6 +40,11 @@ import {
   revokeDevice,
 } from './services/identity.js';
 import { buildSnapshot } from './services/snapshot.js';
+import {
+  confirmMyOrdersInTx,
+  parseIfMatchHeader,
+  putMyOrders,
+} from './services/turns.js';
 import { toIso, toIsoRequired } from './serializers.js';
 
 export interface RouteContext {
@@ -45,13 +53,31 @@ export interface RouteContext {
   themes: ThemeRegistry;
   hub: GameEventHub;
   limiter: RateLimiter;
+  dispatcher: JobDispatcher;
   auth: AuthHooks;
 }
 
 const GameParamsSchema = z.object({ gameId: UuidSchema });
+const TurnParamsSchema = z.object({
+  gameId: UuidSchema,
+  turn: z.coerce.number().int().min(1),
+});
+
+async function dispatchOrLog(
+  dispatcher: JobDispatcher,
+  jobs: Parameters<typeof dispatchJobs>[1],
+  log: { warn: (obj: unknown, msg: string) => void },
+): Promise<void> {
+  if (jobs.length === 0) return;
+  try {
+    await dispatchJobs(dispatcher, jobs);
+  } catch (error) {
+    log.warn({ err: error }, 'failed to dispatch turn job; reconciliation will recover it');
+  }
+}
 
 export function registerRoutes(app: FastifyInstance, ctx: RouteContext): void {
-  const { db, config, themes, hub, limiter, auth } = ctx;
+  const { db, config, themes, hub, limiter, dispatcher, auth } = ctx;
 
   // -------------------------------------------------------------------------
   // System
@@ -182,6 +208,81 @@ export function registerRoutes(app: FastifyInstance, ctx: RouteContext): void {
         ...(query.historyBeforeTurn !== undefined ? { historyBeforeTurn: query.historyBeforeTurn } : {}),
       });
       return reply.header('Cache-Control', 'no-store').send(snapshot);
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Turn orders: draft (PUT, If-Match revision) & confirm (POST, idempotent)
+  // -------------------------------------------------------------------------
+  app.put(
+    '/api/v1/games/:gameId/turns/:turn/orders/me',
+    { preHandler: [auth.authenticate, auth.requireBound] },
+    async (request, reply) => {
+      const authCtx = request.auth!;
+      const { gameId, turn } = parseInput(TurnParamsSchema, request.params);
+      const revision = parseIfMatchHeader(request.headers['if-match']);
+      const body = parseInput(PutOrdersRequestSchema, request.body ?? {});
+      const result = await putMyOrders(db, {
+        gameId,
+        turnNumber: turn,
+        playerId: authCtx.player!.id,
+        revision,
+        orders: body.orders,
+      });
+      return reply
+        .header('Cache-Control', 'no-store')
+        .header('ETag', `"${result.revision}"`)
+        .send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/games/:gameId/turns/:turn/orders/me/confirm',
+    { preHandler: [auth.authenticate, auth.requireBound] },
+    async (request, reply) => {
+      const authCtx = request.auth!;
+      const { gameId, turn } = parseInput(TurnParamsSchema, request.params);
+      const idempotencyKey = parseIdempotencyKey(request);
+      if (!idempotencyKey) {
+        throw new AppError('VALIDATION_ERROR', '确认指令需要 Idempotency-Key 请求头', {
+          issues: [
+            { path: 'header.idempotency-key', message: 'is required for confirm; retries must reuse it' },
+          ],
+        });
+      }
+      const body = parseInput(ConfirmOrdersRequestSchema, request.body ?? {});
+      const now = new Date();
+      const playerId = authCtx.player!.id;
+
+      const result = await runLockedGame(
+        db,
+        {
+          lockGameId: gameId,
+          scope: `confirm:${gameId}:${playerId}`,
+          key: idempotencyKey,
+          requestHash: requestHash({
+            op: 'confirm',
+            gameId,
+            playerId,
+            turn,
+            revision: body.revision,
+          }),
+          ttlSeconds: config.idempotencyTtlSeconds,
+          now,
+        },
+        (tx, game) =>
+          confirmMyOrdersInTx(tx, game, themes, {
+            turnNumber: turn,
+            playerId,
+            revision: body.revision,
+            now,
+          }),
+      );
+
+      applyEffects(hub, result.effects);
+      await dispatchOrLog(dispatcher, result.jobs, request.log);
+      reply.header('Cache-Control', 'no-store');
+      return sendOutcome(reply, result);
     },
   );
 

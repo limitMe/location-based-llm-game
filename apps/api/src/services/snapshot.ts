@@ -8,6 +8,7 @@ import {
   items,
   players,
   turnOrders,
+  turnParticipants,
   units,
   type AppDb,
 } from '@geo/db';
@@ -94,7 +95,22 @@ export async function buildSnapshot(
   const history = historyPage.map((row) => toHistoryEntryDTO(row, formatGameTime));
 
   const activePlayers = playerRows.filter((player) => player.status === 'active');
-  const activeIds = activePlayers.map((player) => player.id);
+  let participantIds = activePlayers.map((player) => player.id);
+  if (game.phase !== 'frozen') {
+    // Once collecting/resolving/failed starts, the participant set is fixed.
+    const participantRows = await db
+      .select({ playerId: turnParticipants.playerId })
+      .from(turnParticipants)
+      .where(
+        and(
+          eq(turnParticipants.gameId, params.gameId),
+          eq(turnParticipants.turnNumber, game.turnNumber),
+        ),
+      );
+    if (participantRows.length > 0) {
+      participantIds = participantRows.map((row) => row.playerId);
+    }
+  }
 
   const [myOrderRow] = await db
     .select()
@@ -109,7 +125,7 @@ export async function buildSnapshot(
     .limit(1);
 
   let confirmedCount = 0;
-  if (activeIds.length > 0) {
+  if (participantIds.length > 0) {
     const confirmedRows = await db
       .select({ playerId: turnOrders.playerId })
       .from(turnOrders)
@@ -118,7 +134,7 @@ export async function buildSnapshot(
           eq(turnOrders.gameId, params.gameId),
           eq(turnOrders.turnNumber, game.turnNumber),
           isNotNull(turnOrders.confirmedAt),
-          inArray(turnOrders.playerId, activeIds),
+          inArray(turnOrders.playerId, participantIds),
         ),
       );
     confirmedCount = confirmedRows.length;
@@ -160,9 +176,10 @@ export async function buildSnapshot(
       number: game.turnNumber,
       phase: game.phase,
       deadlineAt: toIso(game.deadlineAt),
+      maxOrderChars: game.config.maxOrderChars,
       confirmation: {
         confirmed: confirmedCount,
-        total: activePlayers.length,
+        total: participantIds.length,
       },
       myOrder: {
         revision: myOrderRow?.revision ?? 0,

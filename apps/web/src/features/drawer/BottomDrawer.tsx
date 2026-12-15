@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { GameSnapshotResponse } from '@geo/contracts';
-import { useAppStore, type DrawerSnap } from '../../store.js';
+import { HistoryPanel } from '../history/HistoryPanel.js';
+import { OrdersPanel } from '../orders/OrdersPanel.js';
+import { useAppStore, type DrawerSnap, type DrawerTab } from '../../store.js';
 import { EntityDetails } from './EntityDetails.js';
 import { WorldOverview } from './WorldOverview.js';
+
+const DRAWER_TABS: Array<{ id: DrawerTab; label: string }> = [
+  { id: 'overview', label: '世界' },
+  { id: 'orders', label: '指令' },
+  { id: 'history', label: '战报' },
+];
 
 interface BottomDrawerProps {
   snapshot: GameSnapshotResponse;
@@ -19,7 +27,9 @@ export function BottomDrawer({ snapshot }: BottomDrawerProps) {
   const { theme } = snapshot;
   const snap = useAppStore((s) => s.drawerSnap);
   const selected = useAppStore((s) => s.selected);
+  const drawerTab = useAppStore((s) => s.drawerTab);
   const setDrawerSnap = useAppStore((s) => s.setDrawerSnap);
+  const setDrawerTab = useAppStore((s) => s.setDrawerTab);
   const clearSelection = useAppStore((s) => s.clearSelection);
 
   const [height, setHeight] = useState(computeDrawerHeight);
@@ -52,10 +62,10 @@ export function BottomDrawer({ snapshot }: BottomDrawerProps) {
     [height],
   );
 
-  // Reset scrolling when switching entities or returning to the overview.
+  // Reset scrolling when switching entities, tabs or returning to the overview.
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
-  }, [selected?.kind, selected?.id]);
+  }, [selected?.kind, selected?.id, drawerTab]);
 
   const nearestSnap = useCallback(
     (offset: number): DrawerSnap => {
@@ -174,8 +184,16 @@ export function BottomDrawer({ snapshot }: BottomDrawerProps) {
               </>
             ) : (
               <>
-                <span className="peek-kind">{theme.terms.world}</span>
-                <strong>{snapshot.game.title}</strong>
+                <span className="peek-kind">
+                  {drawerTab === 'orders' ? '指令' : drawerTab === 'history' ? '战报' : theme.terms.world}
+                </span>
+                <strong>
+                  {drawerTab === 'orders'
+                    ? `第 ${snapshot.turn.number} ${theme.terms.turn}`
+                    : drawerTab === 'history'
+                      ? '战报与历史'
+                      : snapshot.game.title}
+                </strong>
               </>
             )}
           </div>
@@ -187,6 +205,7 @@ export function BottomDrawer({ snapshot }: BottomDrawerProps) {
               onClick={(event) => {
                 event.stopPropagation();
                 clearSelection();
+                setDrawerTab('overview');
                 setDrawerSnap('half');
               }}
             >
@@ -200,7 +219,35 @@ export function BottomDrawer({ snapshot }: BottomDrawerProps) {
         {selected && selectedValid ? (
           <EntityDetails snapshot={snapshot} selection={selected} />
         ) : (
-          <WorldOverview snapshot={snapshot} />
+          <>
+            <nav className="drawer-tabs" role="tablist" aria-label="信息面板导航">
+              {DRAWER_TABS.map((tab) => {
+                const active = drawerTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`drawer-tab ${active ? 'is-active' : ''}`}
+                    onClick={() => setDrawerTab(tab.id)}
+                  >
+                    {tab.label}
+                    {tab.id === 'orders' && snapshot.turn.confirmation.confirmed > 0 && (
+                      <span className="drawer-tab-count">
+                        {snapshot.turn.confirmation.confirmed}/{snapshot.turn.confirmation.total}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+            {drawerTab === 'overview' && <WorldOverview snapshot={snapshot} />}
+            {drawerTab === 'orders' && <OrdersPanel snapshot={snapshot} gameId={snapshot.game.id} />}
+            {drawerTab === 'history' && (
+              <HistoryPanel snapshot={snapshot} gameId={snapshot.game.id} />
+            )}
+          </>
         )}
         <div className="drawer-bottom-space" aria-hidden="true" />
       </div>

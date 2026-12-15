@@ -12,6 +12,8 @@ export type AppDb = NodePgDatabase<typeof schema>;
 export interface DatabaseHandle {
   db: AppDb;
   driver: 'postgres' | 'pglite';
+  /** Underlying PGlite instance when driver === 'pglite' (used by pg-boss adapter). */
+  raw?: { pglite?: PGlite };
   migrate(): Promise<void>;
   close(): Promise<void>;
 }
@@ -121,6 +123,7 @@ export async function createPgliteDatabase(dataDir?: string): Promise<DatabaseHa
   return {
     db,
     driver: 'pglite',
+    raw: { pglite },
     migrate: async () => {
       await runPgliteMigrations(pglite);
     },

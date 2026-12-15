@@ -168,6 +168,7 @@ describe('P0 seeding, migrations and schema invariants', () => {
     expect(rows.rows.map((r) => (r as { name: string }).name)).toEqual([
       '0000_init.sql',
       '0001_history_immutable.sql',
+      '0002_p1_turn_engine.sql',
     ]);
 
     const input = demoClone();

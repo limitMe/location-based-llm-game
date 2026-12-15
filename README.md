@@ -1,23 +1,26 @@
-# 一图，一令，一回合 · P0 实现
+# 一图，一令，一回合 · P1 回合闭环实现
 
-基于位置的回合制 LLM 游戏框架。需求与架构基线见 `docs/initial_prompt.txt` 与 `docs/architecture-review.html`；本仓库按其中推荐的默认技术栈实现了 **P0：身份与地图** 的垂直切片。
+基于位置的回合制 LLM 游戏框架。需求与架构基线见 `docs/initial_prompt.txt` 与 `docs/architecture-review.html`；本仓库按其中推荐的默认技术栈实现了 **P0：身份与地图** 与 **P1：回合闭环** 的垂直切片。
 
-- 设计基线：模块化单体 API + 独立 Worker（P1/P2 接入）+ PostgreSQL（Drizzle ORM）+ React/Vite/MapLibre Web
+- 设计基线：模块化单体 API + 独立 Worker + PostgreSQL（Drizzle ORM）+ pg-boss + React/Vite/MapLibre Web
 - 当前完成：**P0**（monorepo 与契约包、数据库迁移、ThemeRegistry 最小清单、设备/会话、围栏认领、可信设备配对/撤销、状态快照与 SSE、定位门禁、全屏地图壳、底部抽屉、设备管理）
-- 尚未实现（按路线图留给后续）：回合状态机与指令/确认、pg-boss 截止调度、Validator/Reducer/FakeModelProvider（P1）；真实 LLM 接入（P2）；完整主题与部署加固（P3/P4）
+- 当前完成：**P1**（`FROZEN → COLLECTING → RESOLVING → FAILED/下一回合` 状态机、草稿乐观锁 `revision`、待命/全确认提前结算/截止封存、pg-boss 截止与裁决任务、输入快照哈希与幂等、Validator + Reducer + FakeModelProvider、失败不落库与同快照重试、前端指令面板/倒计时/战报/历史/`current_state` 展示）
+- 尚未实现（按路线图留给后续）：真实 LLM 接入与 L0–L4 审计增强（P2）；完整主题与部署加固（P3/P4）
 
 ## 目录结构
 
 ```
 .
 ├─ apps/
-│  ├─ api/                 Fastify API：身份、认领、配对/撤销、快照、SSE、CLI、PGlite 测试
+│  ├─ api/                 Fastify API：身份、认领、配对/撤销、回合指令/确认、快照、SSE、CLI、PGlite 测试
+│  ├─ worker/              独立 Worker 进程入口：消费 pg-boss 截止/裁决队列（真实 PostgreSQL 部署）
 │  └─ web/                 React + Vite + TypeScript + MapLibre GL JS 竖屏 Web 客户端
 ├─ packages/
-│  ├─ contracts/           Zod 契约（请求/响应/SSE/Problem Details）→ OpenAPI + 生成 TS 类型/客户端
+│  ├─ contracts/           Zod 契约（请求/响应/回合草案/模型裁决提案/SSE/Problem Details）→ OpenAPI + 生成 TS 类型/客户端
 │  ├─ core/                UUIDv7、会话令牌、配对码、围栏几何（点包含/圆转多边形/重叠检测）
 │  ├─ themes/              ThemeRegistry + 两套主题最小清单（三国割据 / 余烬据点）与历法/属性校验
-│  └─ db/                  Drizzle schema + SQL 迁移（含 P1 预留表） + PostgreSQL/PGlite 适配
+│  ├─ engine/              回合引擎领域包：输入快照冻结、L0–L4 ContextBuilder、FakeModelProvider、Validator、Reducer、pg-boss 队列与本地 runner、outbox
+│  └─ db/                  Drizzle schema + SQL 迁移 + PostgreSQL/PGlite 适配
 ├─ examples/               init-game JSON 示例（可直接用于自定义真实围栏）
 ├─ scripts/e2e-p0.mjs      Playwright 真实 Chrome 390×844 竖屏 P0 验收脚本
 ├─ docs/                   需求与架构审阅文档
@@ -26,7 +29,7 @@
 
 ## 快速开始（本地，零外部依赖）
 
-要求：Node.js ≥ 20.12、pnpm ≥ 10；依赖安装已通过 `pnpm-workspace.yaml` 的 `allowBuilds` 放行 esbuild。
+要求：Node.js ≥ 22.12（pg-boss 12 要求）、pnpm ≥ 10；依赖安装已通过 `pnpm-workspace.yaml` 的 `allowBuilds` 放行 esbuild。
 
 ```powershell
 pnpm install
@@ -50,7 +53,8 @@ pnpm dev:web
 
 - `http://localhost` 属于安全上下文，可在桌面 Chrome 中直接授权定位；要模拟围栏内定位，可用开发者工具 Sensors / 位置模拟，或使用下方的 Playwright E2E 脚本（自带模拟定位）。
 - **真实手机**必须通过 **HTTPS** 访问才能获得地理定位权限（`localhost` 在手机上无效）。P0 未包含 Caddy/compose 部署（P4），真机测试请用隧道/反代提供 HTTPS。浏览器定位本质是客户端自述，围栏不是反作弊边界。
-- 使用真实 PostgreSQL：在 `.env` 设置 `DATABASE_URL=postgres://user:pass@host:5432/db`；API 启动与 CLI 都会幂等执行 `packages/db/migrations/*.sql`。
+- 使用真实 PostgreSQL：在 `.env` 设置 `DATABASE_URL=postgres://user:pass@host:5432/db`；API 启动与 CLI 都会幂等执行 `packages/db/migrations/*.sql`。此时请另开终端运行独立 Worker：`pnpm dev:worker`（pg-boss 队列 `turn-deadline` / `turn-resolve`；也可临时设 `INLINE_WORKER=true` 在 API 进程内联运行）。
+- P1 默认使用本地零依赖的 PGlite + pg-boss PGlite 后端：API 进程默认同时内联运行 pg-boss Worker，首次含指令确认后自动开启倒计时并执行 FakeModelProvider 裁决，无需额外进程。想观察截止调度，可把 init-game 中 `config.realTurnCapSeconds` 调小。
 
 ### 自定义游戏（真实围栏）
 
@@ -73,6 +77,8 @@ pnpm --filter @geo/api cli -- list-games
 | `pnpm db:seed-demo` | 创建演示局（默认三国主题） |
 | `pnpm --filter @geo/db generate` | schema 改动后生成新的 Drizzle SQL 迁移 |
 | `pnpm --filter @geo/web build` | Web 生产构建（tsc + Vite） |
+| `pnpm dev:worker` | 启动独立 Worker（需要 `DATABASE_URL` 指向 PostgreSQL） |
+| `pnpm --filter @geo/api cli -- retry-turn <gameId> [turn]` | 用冻结的同一输入快照重试 `FAILED` 回合，回到 `RESOLVING` 并重新入队裁决任务 |
 | `pnpm e2e:p0 -- <gameId> [fenceLat,fenceLng]` | 对运行中的 API+Web 执行真实浏览器 P0 验收（需全新演示局；默认使用系统 Chrome，路径可用 `CHROME_PATH` 覆盖） |
 
 ## 环境变量
@@ -88,6 +94,10 @@ pnpm --filter @geo/api cli -- list-games
 | `PAIRING_TTL_SECONDS` / `PAIRING_MAX_TTL_SECONDS` | `600` / `1800` | 配对码默认/最大有效期 |
 | `IDEMPOTENCY_TTL_SECONDS` | `86400` | 幂等键记录保留时间 |
 | `SSE_HEARTBEAT_MS` | `15000` | SSE 心跳间隔 |
+| `OUTBOX_POLL_MS` | `250` | API 轮询 `event_outbox` 并把 Worker 产生的 `turn.*` 事件转发到 SSE 的间隔 |
+| `INLINE_WORKER` | PGlite 下 `true`，PostgreSQL 下 `false` | 是否让 API 进程内联运行 pg-boss Worker；PostgreSQL 独立进程用 `pnpm dev:worker` |
+| `WORKER_POLL_SECONDS` | `1` | 独立 Worker 轮询 pg-boss 队列的基础间隔（≥ 0.5） |
+| `WORKER_RECONCILE_MS` | `10000` | 独立 Worker 对账间隔：补偿提交后未入队/失败重试等遗漏，并扫描到期收集回合 |
 | `WEB_ORIGIN` | 未设置 | Web/API 不同源时精确匹配的 CORS 来源；同源部署无需设置 |
 | `RATE_LIMIT_ENABLED` | `true` | 进程内固定窗口限流（注册、会话、认领、兑换、生成配对码） |
 | `LOGGER` / `LOG_LEVEL` | 非 test 环境开启 / `info` | Fastify 结构化日志；已脱敏 Authorization、Cookie、Idempotency-Key |
@@ -102,15 +112,17 @@ pnpm --filter @geo/api cli -- list-games
 | `POST /sessions` | 无 | 设备凭证换短期会话令牌与当前绑定玩家（未绑定为 `null`） |
 | `GET /games/{gameId}/public` | 无 | 公开游戏信息、主题表现子集清单与认领精度/新鲜度策略 |
 | `POST /games/{gameId}/claim` | 设备会话 | 原子围栏认领；已绑定设备幂等返回本人且不读取围栏；失败统一 `409 CLAIM_UNAVAILABLE`；支持 `Idempotency-Key` |
-| `GET /games/{gameId}/state` | 已绑定 | 完整快照：我、全部实体、`current_state`、history 分页（`historyLimit`/`historyBeforeTurn`）、回合/确认计数、阶段、`deadlineAt`、`serverTime`、`stateVersion`、主题清单 |
-| `GET /games/{gameId}/events` | 已绑定 | SSE 流：`Authorization: Bearer` + `Last-Event-ID` 重放；缺口/服务重启返回 `resync`；会话到期断开 |
+| `GET /games/{gameId}/state` | 已绑定 | 完整快照：我、全部实体、`current_state`、history 分页（含公开指令原文与逐条裁定）、回合/确认计数、**我的草稿 `revision`/指令、`maxOrderChars`**、阶段、`deadlineAt`、`serverTime`、`stateVersion`、主题清单 |
+| `PUT /games/{gameId}/turns/{turn}/orders/me` | 已绑定 | 整体替换我的草稿指令集合；必须带 `If-Match: <revision>` 乐观锁；只允许自己的单位、每单位最多一条、非空文本且不超过 `maxOrderChars`；草稿保存不递增 `stateVersion`、不发 SSE |
+| `POST /games/{gameId}/turns/{turn}/orders/me/confirm` | 已绑定 | 原子确认当前草稿版本（`{revision}` + 必填 `Idempotency-Key`）；空集合=待命不启动时钟；首份含指令确认进入 `COLLECTING` 并设置 `deadlineAt`；全员确认或到截止时间立即封存输入快照进入 `RESOLVING` |
+| `GET /games/{gameId}/events` | 已绑定 | SSE 流：`Authorization: Bearer` + `Last-Event-ID` 重放；缺口/服务重启返回 `resync`；会话到期断开；`orders.confirmed` 只含计数/类型，绝不含指令正文 |
 | `GET /games/{gameId}/me/devices` | 已绑定 | 列出当前玩家的可信设备（不含凭证/哈希） |
 | `POST /games/{gameId}/me/device-pairings` | 已绑定 | 签发一次性短时配对码（默认 10 分钟，Crockford Base32 `XXXX-XXXX`）；支持幂等键；明文不落库，由服务端密钥与记录 id 确定性派生 |
 | `POST /games/{gameId}/device-pairings/{code}/redeem` | 设备会话 | 新浏览器兑换配对码成为同一玩家可信设备；错误/过期/已用/签发设备已撤销统一 `400 PAIRING_CODE_INVALID` |
 | `DELETE /games/{gameId}/me/devices/{deviceId}` | 已绑定 | 撤销设备并立即吊销其全部会话与 SSE 连接；最后一台返回 `409 LAST_DEVICE` |
 | `GET /health` | 无 | 存活检查 |
 
-错误采用 RFC 9457 `application/problem+json`，带稳定业务码：`VALIDATION_ERROR`、`UNAUTHENTICATED`、`SESSION_EXPIRED`、`DEVICE_REVOKED`、`GAME_NOT_FOUND`、`DEVICE_NOT_FOUND`、`DEVICE_UNBOUND`、`DEVICE_ALREADY_BOUND`、`CLAIM_UNAVAILABLE`、`PAIRING_CODE_INVALID`、`LAST_DEVICE`、`IDEMPOTENCY_CONFLICT`、`RATE_LIMITED`、`PAYLOAD_TOO_LARGE`、`NOT_FOUND`、`INTERNAL_ERROR`（以及 P1 预留的 `TURN_CLOSED`、`REVISION_CONFLICT`）。
+错误采用 RFC 9457 `application/problem+json`，带稳定业务码：`VALIDATION_ERROR`、`UNAUTHENTICATED`、`SESSION_EXPIRED`、`DEVICE_REVOKED`、`GAME_NOT_FOUND`、`DEVICE_NOT_FOUND`、`DEVICE_UNBOUND`、`DEVICE_ALREADY_BOUND`、`CLAIM_UNAVAILABLE`、`PAIRING_CODE_INVALID`、`LAST_DEVICE`、`IDEMPOTENCY_CONFLICT`、`TURN_CLOSED`、`REVISION_CONFLICT`、`RATE_LIMITED`、`PAYLOAD_TOO_LARGE`、`NOT_FOUND`、`INTERNAL_ERROR`。
 
 ### 关键行为
 
@@ -118,9 +130,17 @@ pnpm --filter @geo/api cli -- list-games
 - **离开围栏**：绑定一旦建立只按设备识别，不再读取围栏或位置。
 - **配对**：新设备注册自身未绑定身份后兑换配对码；签发设备被撤销后其未使用配对码立即失效；同一设备已绑定其他玩家返回 `DEVICE_ALREADY_BOUND`，已绑定同一玩家时幂等成功且不重复绑定。
 - **撤销**：更新设备与绑定 `revokedAt`，`stateVersion + 1`，先广播 `device.revoked` 再关闭被撤销设备的 SSE 连接；其后续 HTTP 请求与重新换会话均返回 `401 DEVICE_REVOKED`。
-- **幂等**：`claim`、`pairing create`、`redeem` 在游戏行锁事务内检查/写入 `idempotency_keys`；相同键+相同请求重放原结果且不重复产生副作用；相同键不同请求体返回 `409 IDEMPOTENCY_CONFLICT`。
-- **SSE**：事件只用于通知前端重拉快照，不承载指令正文。`player.joined`、`device.paired`、`device.revoked` 已由 P0 操作产生；`turn.*` / `orders.confirmed` 契约已定义待 P1 发出。事件 id 为 `<进程 epoch>-<序号>`，每局保留最近 256 条环形缓冲；`Last-Event-ID` 属于旧 epoch 或已被缓冲淘汰时下发 `resync`。
-- **隐私**：围栏几何、设备凭证/哈希、配对码哈希永不出现在快照、SSE 事件或公开接口中；日志不记录原始坐标与令牌。
+- **幂等**：`claim`、`pairing create`、`redeem`、`confirm` 在游戏行锁事务内检查/写入 `idempotency_keys`；相同键+相同请求重放原结果且不重复产生副作用；相同键不同请求体返回 `409 IDEMPOTENCY_CONFLICT`。
+- **回合状态机（P1）**：
+  - `FROZEN`：可写草稿；空确认=待命，不启动时钟、无 `deadlineAt`；全员仅待命仍保持冻结；冻结期可修改草稿并重新确认替换待命（保存草稿会清除旧的待命确认）。
+  - `COLLECTING`：首份“至少含一条指令”的确认在同一事务中固定本回合参与者（仅 `active` 玩家；此后认领者从下一回合参与）、设置 `deadlineAt = now + realTurnCapSeconds` 并锁定所有确认；未确认玩家仍可保存草稿/待命/确认，时区与时间均由服务端驱动。
+  - `RESOLVING`：全员确认（待命或含指令）或 pg-boss 到期任务触发封存：生成唯一 `turn_resolutions` 输入快照（实体、`current_state`、history 窗口、全部已确认非空指令）及 SHA-256 哈希，再入队 `turn-resolve`；不接收新指令。
+  - `FAILED`：Validator 修复轮次耗尽仍不合法时进入；实体、history、`current_state`、游戏时间与回合号全部不变；管理员用 `retry-turn` 复用同一输入快照回到 `RESOLVING`，成功后 `turn + 1`、游戏时间按主题历法前进一步并回到 `FROZEN`。
+  - 所有确认与截止封存以游戏行锁串行化；`(gameId, turnNumber)` 唯一结算记录 + 提交事务内“已结算/回合已变化”短路，重复任务/Worker 崩溃重试不会重复推进。
+- **裁决管线（P1）**：Worker 组装 L0 平台契约 / L1 主题规则 / L2 剧本设定 / L3 世界记忆 / L4 本回合指令 → `FakeModelProvider` 生成确定性裁决提案（或测试注入非法输出）→ Validator 校验结构、覆盖、引用、归属/字段白名单、属性 key 与边界（越界不截断）、操作顺序与主题不变量 → Reducer 将合法操作原子应用到实体、追加只增 history（含公开指令原文/玩家/单位/逐条裁定）、整体替换 `current_state`、推进时间与回合。每次模型尝试（Prompt、原始输出、解析结果、校验错误、修复轮次、耗时/用量）写入 `resolution_attempts`。
+- **调度与事件（P1）**：pg-boss 队列 `turn-deadline`（`startAfter` 持久化延迟任务）与 `turn-resolve` 与游戏状态同库；`packages/engine` 同时支持 PostgreSQL 连接串和 PGlite 适配器。Worker 提交时把 `turn.resolved` / `turn.failed`（以及截止触发的 `turn.resolving`）写入 `event_outbox`，API 进程 relay 到 SSE hub，事件只通知客户端重拉快照，不承载指令正文。
+- **SSE**：`player.joined`、`device.paired`、`device.revoked` 由 P0 操作产生；`orders.confirmed`（仅玩家、计数与 `standby|orders` 类型）、`turn.collecting`、`turn.resolving`、`turn.resolved`、`turn.failed` 由 P1 产生。事件 id 为 `<进程 epoch>-<序号>`，每局保留最近 256 条环形缓冲；`Last-Event-ID` 属于旧 epoch 或已被缓冲淘汰时下发 `resync`。
+- **隐私**：围栏几何、设备凭证/哈希、配对码哈希永不出现在快照、SSE 事件或公开接口中；日志不记录原始坐标与令牌；`resolution_attempts` 仅保存在服务端。
 
 ## 主题包（P0 最小清单）
 
@@ -139,7 +159,10 @@ pnpm --filter @geo/api cli -- list-games
 - **设备身份**：设备凭证存 IndexedDB；会话令牌只在内存（Zustand，不持久化）。普通 HTTP 401 自动用设备凭证换新会话并重试一次；`DEVICE_REVOKED` 或收到针对本设备的 `device.revoked` 事件时立即清空会话、删除已撤销凭证、注册新的未绑定设备并退回认领/配对页。
 - **认领 / 配对页**：门禁通过后自动用已有的新鲜高精度定位尝试一次认领；否则按钮获取一次新定位。精度/新鲜度本地预检，服务端失败只展示统一文案；配对码输入自动格式化并在服务端做同形字符归一化（O→0、I/L→1）。
 - **全屏地图壳**：MapLibre GL JS 占满 `100dvh`；`dragRotate`/旋转手势关闭；支持单指拖动、双指缩放；底图样式 URL 来自主题清单，底图加载失败时保留主题化 CSS 地图纹理与全部覆盖层。城池/部队用 44×44 可点击 DOM Marker 绘制（都城徽标、势力色、我方高亮、选中高亮；驻城部队呈扇形排布避免遮挡城池；野外单位按经纬度落点）。顶部显示游戏内时间/回合/阶段、连接状态与当前玩家，提供“回到我的位置”（请求新定位，失败时可回退上次定位）与“设备”入口。所有动态文本均以文本节点渲染，不使用 `innerHTML`。
-- **底部抽屉**：可拖动/点击把手的三个停靠位（收起/半开/全开）；默认展示世界概览（我的玩家卡、`current_state` 叙事/关键事实/未决之事、城池目录）；点击地图或列表中的城池/部队/物品展示主题化属性、归属、驻扎/携带关系与跳转；只有自己的部队出现“下达指令”（当前显示 P1 开放说明，不伪造可编辑状态）。地图空白处轻点收起抽屉并取消选中。遵守 `safe-area-inset-*`。
+- **底部抽屉**：可拖动/点击把手的三个停靠位（收起/半开/全开）；未选中实体时提供「世界 / 指令 / 战报」三个页签。
+  - 「世界」展示我的玩家卡、`current_state` 叙事/关键事实/未决之事（标注截至回合）、城池目录；点击城池/部队/物品展示主题化属性、归属、驻扎/携带关系与跳转；自己的部队出现“下达指令”，点击后跳到指令页签并聚焦该单位。地图空白处轻点收起抽屉并取消选中。遵守 `safe-area-inset-*`。
+  - 「指令」按自己的单位逐条填写自然语言指令，显示字数/上限与草稿保存状态；输入防抖保存草稿（`If-Match: revision`），409 冲突自动重取最新版本；提供“本回合待命”和带锁定警告确认弹窗的“确认全部指令”；确认后锁定，展示全员确认进度（X/Y）、阶段说明与基于 `serverTime` 的现实倒计时；`resolving` 展示裁决等待态，`failed` 明确提示“等待管理员重试，世界未变化”。
+  - 「战报」展示 `history` 时间线：最新战报高亮，逐条展示指令原文、玩家/单位、完全执行/部分实现/不可行裁定与理由、事件列表与完整叙事；支持“加载更早历史”分页。
 - **设备管理**：生成/重新生成一次性配对码并显示基于服务器时钟的倒计时；列出可信设备（当前设备、绑定方式、绑定/最近活跃时间）；撤销需二次确认，最后一台禁用撤销；撤销当前设备后立即退出。
 - **横屏/宽屏**：仅显示“请竖屏使用”覆盖层，不维护第二套桌面布局。
 - **实时同步**：`fetch()` 流式读取 SSE（携带 `Authorization`，不把令牌放 URL），`Last-Event-ID` 重连与指数退避；任何事件/`resync`/重连成功都只触发快照与设备列表失效重拉，不做世界状态乐观更新；所有倒计时使用 `serverTime` 偏移。
@@ -151,18 +174,20 @@ pnpm test          # 构建 + 全部单元/集成测试
 pnpm typecheck
 ```
 
-- `packages/contracts`：SSE 帧/解析（任意分片、多行 data、CRLF）、事件契约、Problem Details、OpenAPI 生成漂移检查。
+- `packages/contracts`：SSE 帧/解析（任意分片、多行 data、CRLF）、事件契约、Problem Details、模型裁决提案/操作契约、OpenAPI 生成漂移检查（含回合指令端点）。
 - `packages/core`：UUIDv7、会话令牌签名/过期/篡改、配对码派生/归一化/哈希、圆形/多边形围栏边界、重叠/包含/接触检测、Haversine。
 - `packages/themes`：注册表版本解析与深拷贝、公开清单不泄露服务端内容、两套历法格式化/步进/月末/闰年、属性默认值填充与无截断校验。
-- `apps/api`（内存 PGlite，真实 SQL 迁移与 HTTP/SSE）：设备哈希存储与会话、未绑定拦截、围栏认领成功/重复/失败（精度、过期、未来时间、围栏外）、已绑定离场识别、幂等重放与冲突、快照字段与秘密排除、history 分页、SSE 事件/重放/resync/连接关闭、配对码一次性/过期/签发者撤销/幂等/异玩家设备、最后一台保护与即时撤销、不重叠围栏与属性校验、history 只追加触发器、DB CHECK 约束、限流、僵尸主题端到端。
+- `packages/engine`：Validator（覆盖/未知 order/非法操作/越界不截断/权限与字段白名单/临时引用创建/非法删除等）、Reducer（实体增删改移/归属/物品数量归零移除/历史裁定回填）、FakeModelProvider 确定性输出与脚本化非法输出、ContextBuilder 分层、输入快照与 pg-boss 队列。
+- `apps/api`（内存 PGlite，真实 SQL 迁移与 HTTP/SSE/pg-boss）：P0 全部用例 + 草稿乐观锁/归属校验/字数控/幂等确认与冲突、全待命保持冻结、待命替换、全员确认提前结算并推送 SSE、到期按已确认非空指令结算、并发确认只产生一次结算、非法模型提案不落库进入 `FAILED`、同快照重试成功且重放不重复推进、输入快照/尝试审计记录。
 - `scripts/e2e-p0.mjs`（Playwright，系统 Chrome，390×844 ×2 触控模拟定位）：完整跑通“GPS 认领 → 地图/抽屉/部队指令占位 → 设备页生成配对码 → 第二个新浏览器认领失败 → 配对成功 → SSE 更新设备列表 → 撤销 → 被撤销浏览器自动退回配对页并提示 → 主设备刷新后仍被识别 → 拒绝定位门禁页”，并输出截图供人工检查。
 
 真机/部署时建议再把 `pnpm --filter @geo/web build` 产物经同源反代 `/api` 提供，并在 HTTPS 下复核定位授权。
 
-## P0 边界与已知限制
+## 当前边界与已知限制
 
-- 回合令、指令草稿/确认、结算 Worker、LLM 裁决属于 P1/P2：对应数据库表已建好，API 尚未暴露相关写接口；“下达指令”只是 P1 占位说明。
-- SSE 事件总线、事件缓冲与限流器是单 API 实例进程内实现；多实例部署需替换为数据库/消息广播（架构文档已列为后续方向）。
-- 管理操作目前只有 CLI 的 `migrate` / `seed-demo` / `init-game` / `list-games`；失败回合重试、重置设备等管理 CLI 随 P1/P4 补齐。
+- P1 的 Worker 默认始终使用 `FakeModelProvider`（零成本确定性裁决），尚未接入真实 LLM、密钥托管与真实模型修复实测（P2）；`modelProfileId` 已随决议记录，便于 P2 平滑替换 Provider。
+- 真实 PostgreSQL 部署下 API 与 Worker 为两个进程：API 负责回合写入/确认与 SSE hub，Worker 消费 pg-boss 并写 `event_outbox`；API 进程的 outbox relay 负责把事件转发到 SSE。内嵌 PGlite 无法跨进程共享，因此 API 进程默认内联运行同一套 pg-boss Worker；PGlite 模式下 `retry-turn` CLI 需注意不要与运行中的 API 并发写同一数据目录（PostgreSQL 无此限制）。
+- SSE 事件总线、事件缓冲与限流器是单 API 实例进程内实现；多实例部署需补充数据库/消息广播与 outbox 去重锁（架构文档已列为后续方向）。
+- 管理操作目前有 CLI 的 `migrate` / `seed-demo` / `init-game` / `list-games` / `retry-turn`；重置设备等管理 CLI 随后续补齐。
 - 前端不包含 PWA Service Worker（路线图可选项）与桌面布局；横屏/宽屏仅提示竖屏使用。
 - 围栏匹配是朋友局默认分配机制，不能防开发者工具伪造定位；未包含原生证明。

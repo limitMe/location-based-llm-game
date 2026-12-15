@@ -94,7 +94,8 @@ try {
   await A.page.getByRole('button', { name: '下达指令' }).waitFor();
   await shot(A.page, '03-unit-drawer.png');
   await A.page.getByRole('button', { name: '下达指令' }).click();
-  await A.page.getByText('指令面板将在 P1').waitFor();
+  await A.page.locator('.orders-panel').waitFor();
+  await A.page.getByRole('button', { name: '确认全部指令' }).waitFor();
 
   // Back to overview
   await A.page.getByRole('button', { name: '返回概览' }).click();

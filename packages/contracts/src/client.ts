@@ -12,10 +12,14 @@ import type {
 import type {
   ClaimRequest,
   ClaimResponse,
+  ConfirmOrdersRequest,
+  ConfirmOrdersResponse,
   CreatePairingRequest,
   CreatePairingResponse,
   GameSnapshotResponse,
+  OrderDraftResponse,
   PublicGameResponse,
+  PutOrdersRequest,
   RedeemPairingResponse,
 } from './game.js';
 
@@ -186,6 +190,40 @@ export class GameApi {
     return this.run(() =>
       this.client.GET('/api/v1/games/{gameId}/state', {
         params: { path: { gameId }, query: cleanQuery },
+      }),
+    );
+  }
+
+  putDraftOrders(
+    gameId: string,
+    turn: number,
+    body: PutOrdersRequest,
+    revision: number,
+  ): Promise<OrderDraftResponse> {
+    return this.run(() =>
+      this.client.PUT('/api/v1/games/{gameId}/turns/{turn}/orders/me', {
+        params: {
+          path: { gameId, turn },
+          header: { 'if-match': String(revision) },
+        },
+        body,
+      }),
+    );
+  }
+
+  confirmOrders(
+    gameId: string,
+    turn: number,
+    body: ConfirmOrdersRequest,
+    idempotencyKey: string,
+  ): Promise<ConfirmOrdersResponse> {
+    return this.run(() =>
+      this.client.POST('/api/v1/games/{gameId}/turns/{turn}/orders/me/confirm', {
+        params: {
+          path: { gameId, turn },
+          header: { 'idempotency-key': idempotencyKey },
+        },
+        body,
       }),
     );
   }

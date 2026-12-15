@@ -1,0 +1,26 @@
+{
+  "name": "@geo/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@geo/contracts": "workspace:*",
+    "@geo/core": "workspace:*",
+    "@geo/db": "workspace:*",
+    "@geo/themes": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg-boss": "12.42.1"
+  }
+}

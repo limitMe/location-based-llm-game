@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { asc } from 'drizzle-orm';
 import { games, openDatabase } from '@geo/db';
+import { PgBossQueue, retryFailedTurn } from '@geo/engine';
 import { defaultThemeRegistry } from '@geo/themes';
 import { loadEnvFile } from './config.js';
 import { buildDemoSeed, seedGame } from './services/seed.js';
@@ -14,6 +15,7 @@ Commands:
                                   Create a demo game (three-kingdoms | zombie-outbreak)
   init-game <path-to-json>        Create a game from an init-game JSON file
   list-games                      List games
+  retry-turn <gameId> [turn]      Retry a FAILED turn from its frozen input snapshot
 
 Database selection is read from DATABASE_URL (PostgreSQL) or defaults to embedded
 PGlite (PGLITE_DATA_DIR, or in-memory when unset).`);
@@ -91,11 +93,49 @@ async function main(): Promise<void> {
             turnNumber: games.turnNumber,
             stateVersion: games.stateVersion,
             gameTime: games.gameTime,
+            deadlineAt: games.deadlineAt,
             createdAt: games.createdAt,
           })
           .from(games)
           .orderBy(asc(games.createdAt));
         console.log(JSON.stringify(rows, null, 2));
+        return;
+      }
+      case 'retry-turn': {
+        await database.migrate();
+        const gameId = args[0];
+        if (!gameId) throw new Error('retry-turn requires a gameId');
+        const turnArg = args[1];
+        let turnNumber: number | undefined;
+        if (turnArg !== undefined) {
+          turnNumber = Number(turnArg);
+          if (!Number.isInteger(turnNumber) || turnNumber < 1) {
+            throw new Error('turn must be a positive integer');
+          }
+        }
+        const result = await retryFailedTurn(
+          database.db,
+          { gameId, ...(turnNumber !== undefined ? { turnNumber } : {}) },
+          new Date(),
+        );
+        if (database.driver === 'postgres') {
+          const databaseUrl = process.env.DATABASE_URL?.trim();
+          if (databaseUrl) {
+            const queue = new PgBossQueue({ connectionString: databaseUrl });
+            await queue.start();
+            try {
+              await queue.enqueueResolution(gameId, result.turnNumber);
+            } finally {
+              await queue.stop();
+            }
+          }
+        }
+        console.log(JSON.stringify(result, null, 2));
+        console.log(
+          database.driver === 'pglite'
+            ? 'Retry queued in the database; the API embedded worker will pick up the pending resolution.'
+            : 'Retry queued on pg-boss turn-resolve.',
+        );
         return;
       }
       default:

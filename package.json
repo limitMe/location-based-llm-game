@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20.12",
+    "node": ">=22.12",
     "pnpm": ">=10"
   },
   "scripts": {
@@ -12,6 +12,7 @@
     "test": "pnpm build && pnpm -r --workspace-concurrency=1 test",
     "contracts:generate": "pnpm --filter @geo/contracts generate",
     "dev:api": "pnpm --filter @geo/api dev",
+    "dev:worker": "pnpm --filter @geo/worker dev",
     "dev:web": "pnpm --filter @geo/web dev",
     "db:migrate": "pnpm --filter @geo/api cli -- migrate",
     "db:seed-demo": "pnpm --filter @geo/api cli -- seed-demo",

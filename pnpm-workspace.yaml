@@ -7,3 +7,4 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - '@types/react@19.3.4'
+  - pg-boss@12.42.1

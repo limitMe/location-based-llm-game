@@ -14,7 +14,11 @@ afterEach(async () => {
 
 describe('database migrations', () => {
   it('lists SQL migrations in order and applies them idempotently on PGlite', async () => {
-    expect(listMigrationFiles()).toEqual(['0000_init.sql', '0001_history_immutable.sql']);
+    expect(listMigrationFiles()).toEqual([
+      '0000_init.sql',
+      '0001_history_immutable.sql',
+      '0002_p1_turn_engine.sql',
+    ]);
     const handle = await createPgliteDatabase();
     handles.push(handle);
     await handle.migrate();
@@ -40,6 +44,7 @@ describe('database migrations', () => {
       'pairing_codes',
       'claim_fences',
       'idempotency_keys',
+      'event_outbox',
       'schema_migrations',
     ]) {
       expect(names).toContain(expected);
@@ -49,6 +54,7 @@ describe('database migrations', () => {
     expect(applied.rows.map((row) => (row as { name: string }).name)).toEqual([
       '0000_init.sql',
       '0001_history_immutable.sql',
+      '0002_p1_turn_engine.sql',
     ]);
   });
 

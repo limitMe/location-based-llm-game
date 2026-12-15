@@ -12,10 +12,14 @@ import {
 import {
   ClaimRequestSchema,
   ClaimResponseSchema,
+  ConfirmOrdersRequestSchema,
+  ConfirmOrdersResponseSchema,
   CreatePairingRequestSchema,
   CreatePairingResponseSchema,
   GameSnapshotResponseSchema,
+  OrderDraftResponseSchema,
   PublicGameResponseSchema,
+  PutOrdersRequestSchema,
   RedeemPairingResponseSchema,
   SnapshotQuerySchema,
 } from './game.js';
@@ -164,6 +168,50 @@ registry.registerPath({
   },
 });
 
+const TurnParams = GameIdParams.extend({ turn: z.number().int().min(1) });
+
+registry.registerPath({
+  method: 'put',
+  path: '/api/v1/games/{gameId}/turns/{turn}/orders/me',
+  tags: ['turns'],
+  summary: 'Replace my draft orders for a turn (optimistic lock via If-Match revision)',
+  request: {
+    params: TurnParams,
+    headers: z.object({
+      'if-match': z
+        .string()
+        .openapi({ description: 'Current draft revision, e.g. 0 or "3".' }),
+    }),
+    body: { required: true, content: json(PutOrdersRequestSchema) },
+  },
+  responses: {
+    200: { description: 'Draft replaced', content: json(OrderDraftResponseSchema) },
+    400: problem('Invalid input or missing If-Match header'),
+    401: problem('Missing, expired or revoked session'),
+    403: problem('Device is not bound to a player'),
+    409: problem('REVISION_CONFLICT or TURN_CLOSED'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/games/{gameId}/turns/{turn}/orders/me/confirm',
+  tags: ['turns'],
+  summary: 'Lock my current draft revision and confirm it (empty orders = standby)',
+  request: {
+    params: TurnParams,
+    headers: IdempotencyHeaders,
+    body: { required: true, content: json(ConfirmOrdersRequestSchema) },
+  },
+  responses: {
+    200: { description: 'Confirmation recorded', content: json(ConfirmOrdersResponseSchema) },
+    400: problem('Invalid input'),
+    401: problem('Missing, expired or revoked session'),
+    403: problem('Device is not bound to a player'),
+    409: problem('REVISION_CONFLICT, TURN_CLOSED or IDEMPOTENCY_CONFLICT'),
+  },
+});
+
 registry.registerPath({
   method: 'get',
   path: '/api/v1/games/{gameId}/me/devices',
@@ -234,6 +282,8 @@ const AUTH_PATHS = [
   ['post', '/api/v1/games/{gameId}/claim'],
   ['get', '/api/v1/games/{gameId}/state'],
   ['get', '/api/v1/games/{gameId}/events'],
+  ['put', '/api/v1/games/{gameId}/turns/{turn}/orders/me'],
+  ['post', '/api/v1/games/{gameId}/turns/{turn}/orders/me/confirm'],
   ['get', '/api/v1/games/{gameId}/me/devices'],
   ['post', '/api/v1/games/{gameId}/me/device-pairings'],
   ['post', '/api/v1/games/{gameId}/device-pairings/{code}/redeem'],
@@ -248,7 +298,7 @@ export function generateOpenApiDocument(): Record<string, unknown> {
       title: 'Location-based LLM Game API',
       version: '0.1.0',
       description:
-        'P0 surface: device identity, geofence claim, trusted device pairing/revocation, state snapshot and SSE notifications.',
+        'P0–P1 surface: device identity, geofence claim, trusted device pairing/revocation, turn drafts and confirmations, state snapshot and SSE notifications.',
     },
     servers: [{ url: '/', description: 'Same-origin deployment' }],
   });

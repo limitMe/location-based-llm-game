@@ -5,5 +5,6 @@ export * from './entities.js';
 export * from './problems.js';
 export * from './auth.js';
 export * from './game.js';
+export * from './resolution.js';
 export * from './sse.js';
 export * from './client.js';

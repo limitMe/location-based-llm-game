@@ -101,6 +101,12 @@ export const OrderResultSchema = z
     orderId: z.string(),
     verdict: VerdictSchema,
     reason: z.string(),
+    /** Public order metadata, bound by the backend when the turn is committed. */
+    playerId: UuidSchema.optional(),
+    playerName: z.string().optional(),
+    unitId: UuidSchema.optional(),
+    unitName: z.string().optional(),
+    orderText: z.string().optional(),
   })
   .openapi('OrderResult');
 
@@ -121,9 +127,13 @@ export const HistoryEntryDTOSchema = z
 
 export const DraftOrderSchema = z
   .object({
-    orderId: z.string().min(1),
+    orderId: z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^[A-Za-z0-9._:-]+$/, 'orderId may contain letters, digits, ".", "_", ":" and "-"'),
     unitId: UuidSchema,
-    text: z.string(),
+    text: z.string().max(4000),
   })
   .openapi('DraftOrder');
 export type DraftOrder = z.infer<typeof DraftOrderSchema>;
@@ -168,21 +178,30 @@ export const GameInfoSchema = z
   })
   .openapi('GameInfo');
 
+export const TurnConfirmationSchema = z
+  .object({
+    confirmed: z.number().int().min(0),
+    total: z.number().int().min(0),
+  })
+  .openapi('TurnConfirmation');
+
+export const MyOrderStateSchema = z
+  .object({
+    revision: z.number().int().min(0),
+    orders: z.array(DraftOrderSchema),
+    confirmedAt: IsoDateTimeSchema.nullable(),
+    confirmedOrders: z.array(DraftOrderSchema).nullable(),
+  })
+  .openapi('MyOrderState');
+
 export const TurnSnapshotSchema = z
   .object({
     number: z.number().int(),
     phase: GamePhaseSchema,
     deadlineAt: IsoDateTimeSchema.nullable(),
-    confirmation: z.object({
-      confirmed: z.number().int().min(0),
-      total: z.number().int().min(0),
-    }),
-    myOrder: z.object({
-      revision: z.number().int().min(0),
-      orders: z.array(DraftOrderSchema),
-      confirmedAt: IsoDateTimeSchema.nullable(),
-      confirmedOrders: z.array(DraftOrderSchema).nullable(),
-    }),
+    maxOrderChars: z.number().int().positive(),
+    confirmation: TurnConfirmationSchema,
+    myOrder: MyOrderStateSchema,
   })
   .openapi('TurnSnapshot');
 
@@ -195,4 +214,6 @@ export type OrderResult = z.infer<typeof OrderResultSchema>;
 export type HistoryEntryDTO = z.infer<typeof HistoryEntryDTOSchema>;
 export type GameInfo = z.infer<typeof GameInfoSchema>;
 export type TurnSnapshot = z.infer<typeof TurnSnapshotSchema>;
+export type TurnConfirmation = z.infer<typeof TurnConfirmationSchema>;
+export type MyOrderState = z.infer<typeof MyOrderStateSchema>;
 export type ClaimPolicy = z.infer<typeof ClaimPolicySchema>;

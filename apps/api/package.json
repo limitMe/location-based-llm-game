@@ -16,6 +16,7 @@
     "@geo/contracts": "workspace:*",
     "@geo/core": "workspace:*",
     "@geo/db": "workspace:*",
+    "@geo/engine": "workspace:*",
     "@geo/themes": "workspace:*",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.9"

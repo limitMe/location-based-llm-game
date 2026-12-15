@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type {
   CityDTO,
   GameSnapshotResponse,
@@ -190,7 +189,10 @@ function CityView({ snapshot, city }: { snapshot: GameSnapshotResponse; city: Ci
 function UnitView({ snapshot, unit }: { snapshot: GameSnapshotResponse; unit: UnitDTO }) {
   const { theme, me, players } = snapshot;
   const selectEntity = useAppStore((s) => s.selectEntity);
-  const [showOrderNote, setShowOrderNote] = useState(false);
+  const clearSelection = useAppStore((s) => s.clearSelection);
+  const setDrawerTab = useAppStore((s) => s.setDrawerTab);
+  const setOrderFocusUnitId = useAppStore((s) => s.setOrderFocusUnitId);
+  const setDrawerSnap = useAppStore((s) => s.setDrawerSnap);
   const color = factionColor(theme, unit.controllerPlayerId, players);
   const typeLabel = unitTypeLabel(theme, unit.type);
   const mine = unit.controllerPlayerId === me.player.id;
@@ -262,15 +264,15 @@ function UnitView({ snapshot, unit }: { snapshot: GameSnapshotResponse; unit: Un
           <button
             type="button"
             className="btn btn-primary btn-block"
-            onClick={() => setShowOrderNote((value) => !value)}
+            onClick={() => {
+              clearSelection();
+              setOrderFocusUnitId(unit.id);
+              setDrawerTab('orders');
+              setDrawerSnap('full');
+            }}
           >
-            下达指令
+            {snapshot.turn.myOrder.confirmedAt ? '查看本回合指令' : '下达指令'}
           </button>
-          {showOrderNote && (
-            <p className="inline-alert" role="status">
-              指令面板将在 P1「回合闭环」中开放。当前回合处于冻结阶段，尚不能提交自然语言指令。
-            </p>
-          )}
         </div>
       )}
 

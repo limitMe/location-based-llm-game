@@ -35,6 +35,30 @@ export function formatCountdown(ms: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
+/** Longer countdown for real-world turn deadlines (hours/days aware). */
+export function formatCountdownLong(ms: number): string {
+  const clamped = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(clamped / 86_400);
+  const hours = Math.floor((clamped % 86_400) / 3600);
+  const minutes = Math.floor((clamped % 3600) / 60);
+  const seconds = clamped % 60;
+  const hm = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  return days > 0 ? `${days} 天 ${hm}` : hm;
+}
+
+export function verdictMeta(verdict: string): { label: string; tone: 'ok' | 'partial' | 'rejected' } {
+  switch (verdict) {
+    case 'executed':
+      return { label: '完全执行', tone: 'ok' };
+    case 'partial':
+      return { label: '部分实现', tone: 'partial' };
+    case 'rejected':
+      return { label: '不可行', tone: 'rejected' };
+    default:
+      return { label: verdict, tone: 'partial' };
+  }
+}
+
 /** Uppercase, strip separators and cap at 8 chars, displaying XXXX-XXXX when possible. */
 export function formatPairingInput(raw: string): string {
   const clean = raw

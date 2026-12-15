@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { games, idempotencyKeys, type AppDb, type GameRow } from '@geo/db';
+import type { PendingJob } from '@geo/engine';
 import { AppError } from './errors.js';
 import type { DomainEffect } from './effects.js';
 
@@ -11,6 +12,8 @@ export interface WorkOutcome {
   /** Body persisted for idempotent replay; defaults to `body`. */
   storedBody?: unknown;
   effects?: DomainEffect[];
+  /** Side-effecting jobs enqueued only after commit (never replayed). */
+  jobs?: PendingJob[];
 }
 
 export interface LockedRunOptions {
@@ -28,6 +31,7 @@ export interface LockedRunResult {
   storedBody: unknown;
   replayed: boolean;
   effects: DomainEffect[];
+  jobs: PendingJob[];
 }
 
 /**
@@ -70,6 +74,7 @@ export async function runLockedGame(
           storedBody: existing.responseBody,
           replayed: true,
           effects: [],
+          jobs: [],
         };
       }
       if (existing) {
@@ -100,6 +105,7 @@ export async function runLockedGame(
       storedBody,
       replayed: false,
       effects: outcome.effects ?? [],
+      jobs: outcome.jobs ?? [],
     };
   });
 }

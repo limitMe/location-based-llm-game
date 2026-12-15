@@ -8,6 +8,7 @@ import {
 } from '@geo/db';
 import { defaultThemeRegistry } from '@geo/themes';
 import { eq } from 'drizzle-orm';
+import { PgBossQueue, type ModelProvider } from '@geo/engine';
 import { buildApp } from '../app.js';
 import { createTestConfig, type AppConfig } from '../config.js';
 import { GameEventHub } from '../realtime/eventHub.js';
@@ -19,10 +20,17 @@ export interface TestContext {
   app: FastifyInstance;
   config: AppConfig;
   hub: GameEventHub;
+  queue: PgBossQueue | null;
   baseUrl: string;
   gameId: string;
   seeded: SeedResult;
   close(): Promise<void>;
+}
+
+export interface TestWorkerOptions {
+  provider?: ModelProvider;
+  reconcileMs?: number;
+  pollingIntervalSeconds?: number;
 }
 
 export async function createTestContext(
@@ -30,13 +38,37 @@ export async function createTestContext(
     seed?: unknown;
     configOverrides?: Partial<AppConfig>;
     hubOptions?: { maxBuffer?: number };
+    worker?: TestWorkerOptions;
   } = {},
 ): Promise<TestContext> {
   const handle = await createPgliteDatabase();
   await handle.migrate();
   const config = createTestConfig(options.configOverrides);
   const hub = new GameEventHub(options.hubOptions);
-  const app = buildApp({ db: handle.db, config, hub, logger: false });
+  let queue: PgBossQueue | null = null;
+  let workers: { stop(): Promise<void> } | null = null;
+  if (options.worker) {
+    queue = new PgBossQueue({
+      pglite: handle.raw!.pglite!,
+      pollingIntervalSeconds: options.worker.pollingIntervalSeconds ?? 0.5,
+    });
+    await queue.start();
+    workers = await queue.startWorkers(
+      {
+        db: handle.db,
+        themes: defaultThemeRegistry,
+        ...(options.worker.provider ? { provider: options.worker.provider } : {}),
+      },
+      { reconcileMs: options.worker.reconcileMs ?? 0 },
+    );
+  }
+  const app = buildApp({
+    db: handle.db,
+    config,
+    hub,
+    ...(queue ? { dispatcher: queue } : {}),
+    logger: false,
+  });
   const seeded = await seedGame(handle.db, defaultThemeRegistry, options.seed ?? buildDemoSeed());
   await app.listen({ host: '127.0.0.1', port: 0 });
   const address = app.server.address();
@@ -48,14 +80,17 @@ export async function createTestContext(
     app,
     config,
     hub,
+    queue,
     baseUrl,
     gameId: seeded.gameId,
     seeded,
     async close() {
+      await workers?.stop();
       hub.closeAll();
       const closing = app.close();
       app.server.closeAllConnections?.();
       await closing;
+      await queue?.stop();
       await handle.close();
     },
   };

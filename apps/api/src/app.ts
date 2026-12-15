@@ -1,6 +1,7 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { uuidv7 } from '@geo/core';
+import { NoopJobDispatcher, type JobDispatcher } from '@geo/engine';
 import type { AppDb } from '@geo/db';
 import { defaultThemeRegistry, type ThemeRegistry } from '@geo/themes';
 import { createAuthHooks } from './auth.js';
@@ -8,6 +9,7 @@ import type { AppConfig } from './config.js';
 import { AppError, buildProblem, problemFromAppError } from './errors.js';
 import { RateLimiter } from './rateLimit.js';
 import { GameEventHub } from './realtime/eventHub.js';
+import { OutboxRelay } from './realtime/outboxRelay.js';
 import { registerRoutes } from './routes.js';
 
 export interface BuildAppOptions {
@@ -16,7 +18,9 @@ export interface BuildAppOptions {
   themes?: ThemeRegistry;
   hub?: GameEventHub;
   limiter?: RateLimiter;
+  dispatcher?: JobDispatcher;
   logger?: boolean;
+  startOutboxRelay?: boolean;
 }
 
 export function buildApp(options: BuildAppOptions): FastifyInstance {
@@ -24,6 +28,9 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const themes = options.themes ?? defaultThemeRegistry;
   const hub = options.hub ?? new GameEventHub();
   const limiter = options.limiter ?? new RateLimiter(config.rateLimit);
+  const dispatcher = options.dispatcher ?? new NoopJobDispatcher();
+  const relay = new OutboxRelay(db, hub, { intervalMs: config.outboxPollMs });
+  if (options.startOutboxRelay !== false) relay.start();
 
   const loggerOption = options.logger ?? config.logger;
   const app = Fastify({
@@ -111,6 +118,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   );
 
   app.addHook('onClose', async () => {
+    await relay.stop();
     hub.closeAll();
     limiter.reset();
   });
@@ -121,6 +129,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     themes,
     hub,
     limiter,
+    dispatcher,
     auth: createAuthHooks(db, config),
   });
 

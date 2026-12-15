@@ -1,0 +1,17 @@
+{
+  "name": "@geo/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@geo/db": "workspace:*",
+    "@geo/engine": "workspace:*",
+    "@geo/themes": "workspace:*"
+  }
+}

@@ -415,6 +415,20 @@ export const idempotencyKeys = pgTable(
   ],
 );
 
+export const eventOutbox = pgTable(
+  'event_outbox',
+  {
+    id: uuid('id').primaryKey(),
+    gameId: uuid('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    event: jsonb('event').$type<unknown>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    publishedAt: timestamp('published_at', { withTimezone: true, mode: 'date' }),
+  },
+  (t) => [index('event_outbox_unpublished_idx').on(t.createdAt).where(sql`${t.publishedAt} IS NULL`)],
+);
+
 export const schemaTables = {
   games,
   players,
@@ -431,6 +445,7 @@ export const schemaTables = {
   pairingCodes,
   claimFences,
   idempotencyKeys,
+  eventOutbox,
 };
 
 export type GameRow = typeof games.$inferSelect;
@@ -445,3 +460,6 @@ export type DeviceBindingRow = typeof deviceBindings.$inferSelect;
 export type PairingCodeRow = typeof pairingCodes.$inferSelect;
 export type ClaimFenceRow = typeof claimFences.$inferSelect;
 export type IdempotencyKeyRow = typeof idempotencyKeys.$inferSelect;
+export type TurnResolutionRow = typeof turnResolutions.$inferSelect;
+export type ResolutionAttemptRow = typeof resolutionAttempts.$inferSelect;
+export type EventOutboxRow = typeof eventOutbox.$inferSelect;

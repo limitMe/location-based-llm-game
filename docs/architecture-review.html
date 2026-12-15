@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>一图，一令，一回合 · 位置驱动 LLM 游戏框架 · 架构审阅 v0.1</title>
+<title>一图，一令，一回合 · 位置驱动 LLM 游戏框架 · 架构审阅 v0.2</title>
 <style>
 :root{
   --paper:#f3efe6;
@@ -415,7 +415,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
     <div class="hero-top">
       <div class="brand">GEO · LLM · TURN / FRAMEWORK</div>
       <div class="hero-actions">
-        <span class="status-pill">待审阅 · v0.1</span>
+        <span class="status-pill">待审阅 · v0.2</span>
         <button class="print-btn" type="button" data-print>打印 / 存为 PDF</button>
       </div>
     </div>
@@ -542,7 +542,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
         <span class="sec-num">01</span>
         <div>
           <p class="sec-kicker">EXECUTIVE SUMMARY</p>
-          <h2>先看结论：<em>12 个关键选择</em></h2>
+          <h2>先看结论：<em>13 个关键选择</em></h2>
         </div>
       </header>
       <p class="lead">下面每张卡片是一个架构决策。它们共同回答三个问题：<strong>谁在玩</strong>、<strong>回合如何往前走</strong>、<strong>大模型怎样在不破坏世界状态的前提下裁决自由指令</strong>。点击卡片可跳到对应章节。</p>
@@ -620,6 +620,12 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
           <p>前端只渲染服务端快照；SSE 只通知“发生了什么”，不携带指令正文。断线重连后拉一次快照即可恢复。</p>
           <span class="d-more">见 07 →</span>
         </a>
+        <a class="decision" href="#s8">
+          <div class="decision-top"><span class="d-num">D-13</span><span class="d-tag">加载</span></div>
+          <h3>落地页与资源包解耦，静态资源直连 OSS/CDN</h3>
+          <p>轻量落地页独立完成定位门禁与围栏认领，不加载地图运行时与主题资源包；绑定后再预加载版本化资源包，包文件由对象存储直供浏览器，不经 API 进程。</p>
+          <span class="d-more">见 08 / 10 →</span>
+        </a>
       </div>
     </section>
 
@@ -640,7 +646,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
             <div class="arch-node web">
               <span class="node-kicker">CLIENT</span>
               <h4>Web 前端</h4>
-              <p>竖屏触控；MapLibre 全屏地图；设备凭证；草稿与实时状态。只与 API 通信。</p>
+              <p>竖屏触控；MapLibre 全屏地图；设备凭证；草稿与实时状态。游戏状态只与 API 通信；主题静态资源直连 OSS/CDN。</p>
             </div>
             <div class="arch-link"><span>HTTPS <br>JSON + SSE</span><b>⇄</b></div>
             <div class="arch-node api">
@@ -672,7 +678,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
           <div><span>API 进程内模块</span>身份与设备 · 围栏认领 · 配对管理 · 世界读取 / SSE · 回合引擎（接收指令与迁移状态）</div>
           <div><span>Worker 进程内模块</span>上下文组装 · LLM 网关 · 校验 / 修复 · Reducer · 结算审计 · 截止调度（pg-boss）</div>
         </div>
-        <p class="arch-caption">地图瓦片与主题静态资源走独立静态托管或同源 <code>/tiles</code>，不经过 API 进程；它们不是游戏事实源。</p>
+        <p class="arch-caption">地图瓦片、主题资源包与前端静态文件走独立静态托管（推荐阿里云 OSS + CDN）或同源 <code>/tiles</code>，<strong>不经过 API 进程</strong>；它们不是游戏事实源，也不携带任何凭证或服务端秘密。</p>
       </div>
 
       <h3>为什么是模块化单体，而不是微服务</h3>
@@ -695,7 +701,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
             <tr><td><strong>Worker</strong></td><td>同一 TypeScript 仓库，独立入口与进程</td><td>共享校验器、Reducer、主题包；独立扩缩容与重启；与 API 之间只有数据库契约。</td></tr>
             <tr><td><strong>契约包</strong></td><td><code>packages/contracts</code>：Zod schema → OpenAPI + 生成的 TS client</td><td>请求、响应、SSE 事件全部单一来源；后端改字段时前端编译期就能发现。</td></tr>
             <tr><td><strong>LLM 接入</strong></td><td>OpenAI-compatible 适配器 + 可插拔 Provider 接口</td><td>默认兼容 DeepSeek、OpenAI、OpenRouter 等同协议服务；模型配置属于游戏而非代码。</td></tr>
-            <tr><td><strong>部署</strong></td><td>单台小 VPS + Docker Compose + Caddy</td><td>Caddy 自动签发 TLS（定位必需 HTTPS）并做同源反向代理：<code>/</code> 静态前端、<code>/api</code> 后端、<code>/tiles</code> 瓦片。</td></tr>
+            <tr><td><strong>部署</strong></td><td>单台小 VPS + Docker Compose + Caddy；主题资源包与瓦片走 OSS + CDN</td><td>Caddy 自动签发 TLS（定位必需 HTTPS）并做同源反向代理：<code>/</code> 轻量前端壳与落地页、<code>/api</code> 后端；地图样式、瓦片与主题资源包上传 OSS 公读桶，浏览器直连读取或经 CDN 缓存，不占 VPS 带宽。</td></tr>
           </tbody>
         </table>
       </div>
@@ -706,7 +712,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
         <div class="c-body">
           <strong class="c-title">四条不随技术栈改变的边界</strong>
           <ul>
-            <li>浏览器只和 API 通信；不接触数据库、不持有任何模型 Key。</li>
+            <li>浏览器只和 API 交换游戏状态与身份，静态资源可从 OSS/CDN 只读获取；不接触数据库、不持有任何模型 Key，也不能写对象存储。</li>
             <li>只有 PostgreSQL 是事实源；地图、前端缓存、SSE 都可由快照重建。</li>
             <li>API 与 Worker 共享领域代码与数据库，不互相发 HTTP；任何跨进程写入都必须能幂等重放。</li>
             <li>LLM 只能通过网关提交结构化“操作提案”；任何模型输出未经服务端校验与 Reducer 不得影响世界。</li>
@@ -1171,6 +1177,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
           <thead><tr><th style="width:13%">分组</th><th style="width:43%">方法与路径（省略前缀 <code>/api/v1</code>）</th><th>作用与关键约束</th></tr></thead>
           <tbody>
             <tr><td><strong>设备与会话</strong></td><td><span class="method post">POST</span><code>/devices</code><br><span class="method post">POST</span><code>/sessions</code></td><td>注册一个未绑定浏览器设备（绑定到指定 <code>gameId</code>），返回只显示一次的随机凭证；用设备凭证换短期会话与“我当前绑定的玩家（若有）”。</td></tr>
+            <tr><td><strong>公开清单</strong></td><td><span class="method get">GET</span><code>/games/{gameId}/public</code></td><td>无需绑定：轻量落地页只需这一个很小的 JSON（游戏基础信息、主题表现子集与 <code>assetPack</code> 版本/公读基地址）；不返回资源包文件内容，也不要求加载地图运行时。</td></tr>
             <tr><td><strong>入场</strong></td><td><span class="method post">POST</span><code>/games/{gameId}/claim</code></td><td>提交一次定位尝试原子认领；已绑定设备幂等返回本人且不检查围栏；失败统一返回 <code>CLAIM_UNAVAILABLE</code>。</td></tr>
             <tr><td><strong>状态</strong></td><td><span class="method get">GET</span><code>/games/{gameId}/state</code><br><span class="method get">GET</span><code>/games/{gameId}/events</code></td><td>快照包含：我、全部实体、<code>current_state</code>、history 分页、我的草稿与确认状态、全员确认计数、阶段、<code>deadlineAt</code>、<code>serverTime</code>、<code>stateVersion</code>。第二条是 SSE 流。均要求已绑定。</td></tr>
             <tr><td><strong>回合指令</strong></td><td><span class="method put">PUT</span><code>/games/{gameId}/turns/{turn}/orders/me</code><br><span class="method post">POST</span><code>/games/{gameId}/turns/{turn}/orders/me/confirm</code></td><td><code>PUT</code> 整体替换草稿指令集合，带 <code>If-Match: revision</code>；<code>confirm</code> 锁定当前版本（空集合 = 待命），带 <code>Idempotency-Key</code>，原子触发 FROZEN→COLLECTING 或计入全员确认。</td></tr>
@@ -1178,7 +1185,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
           </tbody>
         </table>
       </div>
-      <p class="caption">未绑定设备只能访问设备注册、会话、<code>claim</code> 与 <code>redeem</code>；所有游戏内容、回合与设备管理接口都要求已绑定会话。初始化游戏、写入围栏与模型配置、重试失败结算、重置设备等管理操作由 CLI 完成（或后续加独立的后台管理页），不混入玩家 API。</p>
+      <p class="caption">未绑定设备只能访问公开清单、设备注册、会话、<code>claim</code> 与 <code>redeem</code>；所有游戏内容、回合与设备管理接口都要求已绑定会话。初始化游戏、写入围栏与模型配置、重试失败结算、重置设备等管理操作由 CLI 完成（或后续加独立的后台管理页），不混入玩家 API。资源包与地图瓦片由对象存储直接提供，API 不代理这些字节。</p>
 
       <h3><span class="h-index">7.1</span>契约约定</h3>
       <div class="check-grid">
@@ -1190,6 +1197,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
         <div class="check-item"><strong>SSE 连接方式</strong>用 <code>fetch()</code> 流式读取并携带 <code>Authorization</code> 头，不把长期令牌放进 URL；事件带 ID，重连使用 <code>Last-Event-ID</code>；若服务端无法补齐缺口，客户端收到 <code>resync</code> 或直接重拉快照。</div>
         <div class="check-item"><strong>安全中间件</strong>精确匹配 Web 来源的 CORS、按设备和玩家分桶的限流、请求体大小限制、短期会话校验与设备吊销检查；<code>/claim</code> 与 <code>/redeem</code> 额外严格限流。</div>
         <div class="check-item"><strong>契约生成</strong>所有请求、响应、SSE 事件都在 <code>packages/contracts</code> 用 Zod 声明；生成 OpenAPI 文档与 TS 客户端。前端不手写第二套 DTO。</div>
+        <div class="check-item"><strong>静态资源定位</strong>公开清单只返回 <code>assetPack</code> 的版本、公读 HTTPS 基地址与清单位置；资源包文件全部是带哈希、可长期缓存的不可变静态 URL，CORS 只放行 Web 来源的 <code>GET</code>/<code>HEAD</code>，不携带任何玩家令牌或模型配置。</div>
       </div>
     </section>
 
@@ -1226,7 +1234,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
         <li><strong>渲染：</strong>MapLibre GL JS 占满视口，底层是矢量瓦片底图；上层用 GeoJSON source 绘制城池、单位、选中高亮与路线。势力用颜色区分，都城/堡垒用额外徽标，单位按位置聚合或直接标注。地图不承担规则计算，只读快照。</li>
         <li><strong>坐标：</strong>数据库、API、围栏、地图覆盖层统一用 <strong>WGS84</strong> 经纬度。MapLibre 内部做 Web Mercator 投影是显示细节，不是数据换算。<strong>不要混用 GCJ-02、BD-09 等偏移坐标</strong>；底图优先选择 WGS84 来源的 OSM 矢量瓦片或自托管 PMTiles 区域提取，并按许可署名。任何带强制偏移的底图都不应进入主链路。</li>
         <li><strong>时间不是今天：</strong>底图不加载实时路况、实时天气等会泄露现实日期的图层；游戏内时间由主题格式化成“初平元年 · 秋”或“爆发后第 47 天”显示在独立徽标里。后续如需按季节改变地图氛围（如秋色、雪线），应由主题根据 <code>gameTime</code> 做纯表现层切换。</li>
-        <li><strong>瓦片来源可替换：</strong>底图样式 URL 放进主题清单，开发期可用公共源，上线用自托管区域瓦片；切换样式不改覆盖层坐标与交互。</li>
+        <li><strong>瓦片来源可替换：</strong>底图样式 URL 放进主题清单 / 主题资源包，开发期可用公共源占位（如当前 P0 的 CARTO 样式），上线改用 OSS/CDN 上的自托管 WGS84 样式与区域瓦片/PMTiles；切换样式不改覆盖层坐标与交互。</li>
       </ul>
 
       <h3><span class="h-index">8.3</span>竖屏与触控：只为一个方向设计</h3>
@@ -1234,7 +1242,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
         <li><strong>布局：</strong>地图永远在底层全屏；所有操作以可拖拽的底部抽屉承载；主操作（保存、待命、确认）放在拇指可达的下方。高度用 <code>100dvh</code>，为刘海与底部手势条留出 <code>safe-area-inset-*</code>。</li>
         <li><strong>触控：</strong>单指拖动、双指缩放，默认关闭旋转手势避免误触；轻点选中，长按不做隐藏功能。可点击区域至少 44×44 CSS px；不使用依赖 hover 的提示或右键菜单。</li>
         <li><strong>范围：</strong>不设计 PC 宽屏布局。<code>orientation: landscape</code> 或宽视口只显示一个“请竖屏使用”的轻量覆盖层，不维护第二套桌面排版。</li>
-        <li><strong>可安装：</strong>可加 manifest 与图标做成 PWA，提升全屏与启动体验；Service Worker 只缓存应用壳与静态瓦片，<strong>不缓存游戏写入，不支持离线确认指令</strong>。</li>
+        <li><strong>可安装：</strong>可加 manifest 与图标做成 PWA，提升全屏与启动体验；Service Worker 只缓存应用壳与版本化静态资源包（Cache Storage 或现有 HTTP 缓存），<strong>不缓存游戏写入，不支持离线确认指令</strong>。</li>
       </ul>
 
       <h3><span class="h-index">8.4</span>定位、身份与状态同步</h3>
@@ -1250,6 +1258,52 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
         <span class="pill">TanStack Query</span>
         <span class="pill">Zustand（本地 UI）</span>
         <span class="pill">PWA 可选</span>
+      </div>
+
+      <h3><span class="h-index">8.5</span>两段式进入：轻量落地页 → 资源包预加载 → 游戏</h3>
+      <p>服务器可能很小，而主题资源（地图样式与瓦片、图标、头像、音频、字体等）体积不小。进入流程拆成两段：<strong>落地页</strong>只负责定位门禁、设备会话与围栏认领，<strong>游戏入口</strong>负责加载地图运行时与主题资源包。两者通过设备绑定状态衔接，互不绑架。</p>
+
+      <div class="pipeline">
+        <div class="pipe-step">
+          <h4>轻量落地页 · 不依赖资源包</h4>
+          <p>随 Web 壳部署在 VPS（或任意静态托管）的极小 HTML/CSS/JS：只请求 <code>GET /games/{gameId}/public</code>；完成 HTTPS 与定位权限门禁、设备注册/会话、围栏认领或配对码兑换。不导入 MapLibre、不加载主题资源包、不渲染地图；资源包或 OSS 故障时仍可完成认领与配对。</p>
+        </div>
+        <div class="pipe-step">
+          <h4>绑定完成 → 进入游戏入口</h4>
+          <p>认领或配对成功后切到游戏路由（如 <code>/play?game=…</code>），按需动态加载游戏壳与 MapLibre；先从公开清单读取 <code>assetPack</code> 的版本与公读基地址，再拉取资源包清单。</p>
+        </div>
+        <div class="pipe-step">
+          <h4>预加载门禁 · 完成才进入</h4>
+          <p>按清单下载全部必需文件（样式、雪碧图、字形、瓦片/PMTiles、图标、头像、音频、字体等）到 Cache Storage，显示文件数与字节进度；逐个校验 HTTP 成功与字节数，失败可重试，<strong>未完成不进入游戏、不伪造地图</strong>。同一版本已完整缓存时跳过下载。</p>
+        </div>
+        <div class="pipe-step">
+          <h4>进入游戏 · 本地资源 + 在线状态</h4>
+          <p>MapLibre 从已缓存样式与资源启动；世界状态仍由快照与 SSE 从 API 获取。资源包版本随主题版本升级，新版本下载完成后替换缓存并清理旧版本。</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th style="width:17%">资源</th><th style="width:32%">内容与位置</th><th>加载时机与边界</th></tr></thead>
+          <tbody>
+            <tr><td><strong>落地页</strong></td><td>极小 HTML/CSS/JS + 内联 SVG；随 Web 壳部署，不引用大字体或图片</td><td>定位门禁与认领阶段加载；不导入 MapLibre、不加载资源包；不依赖 OSS</td></tr>
+            <tr><td><strong>游戏壳</strong></td><td>React/MapLibre 等编译产物，带内容哈希，可与 Web 壳一起部署或放 OSS/CDN</td><td>绑定后按需加载；可长期缓存，版本升级换文件名</td></tr>
+            <tr><td><strong>主题资源包</strong></td><td>OSS 公读桶中的 <code>&lt;themeId&gt;/&lt;themeVersion&gt;/&lt;packRev&gt;/…</code> 不可变文件；含地图样式、瓦片/区域 PMTiles、图标、头像、音频、字体</td><td>绑定后进入预加载门禁；文件只读、CORS 仅放行 Web 来源 <code>GET</code>/<code>HEAD</code>；不含 Prompt、不变量、密钥或玩家数据</td></tr>
+            <tr><td><strong>API</strong></td><td>身份、认领、配对、快照、SSE 与公开清单元数据</td><td>永不代理资源包字节；小幅 JSON 由小 VPS 承担</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="plain">
+        <li><strong>资源包清单：</strong>主题公开清单给出 <code>assetPack: { version, baseUrl }</code>；<code>baseUrl</code> 下的清单列出全部必需文件的相对路径、字节数、SHA-256 与用途。清单与文件均为不可变版本，随 <code>themeVersion</code> / 资源包修订号变化；不把文件清单硬编码进前端包。</li>
+        <li><strong>OSS 与缓存策略：</strong>阿里云 OSS 公读桶（或前置 CDN）只允许匿名 <code>GET</code>/<code>HEAD</code>，关闭目录列举；写入只由部署脚本使用服务端 RAM 凭据完成，浏览器永远拿不到写凭据。资源包与哈希文件名设置 <code>Cache-Control: public, max-age=31536000, immutable</code>，清单短缓存；配置 HTTPS 自定义域名与精确 CORS，并加入页面 CSP 的 <code>img-src</code> / <code>media-src</code> / <code>font-src</code> / <code>connect-src</code>。</li>
+        <li><strong>“一次性加载完”的边界：</strong>预加载门禁保证进入游戏后的地图样式、界面素材与音效来自本地缓存；世界快照、SSE、玩家指令与模型裁决始终在线读取，不属于资源包，也不做离线写入。矢量瓦片要么按游戏区域打包成有限的区域瓦片/PMTiles 整体预载，要么在加载门禁中明确只预载初始视野所需集合。</li>
+      </ul>
+      <div class="callout warn">
+        <span class="ico">P0</span>
+        <div class="c-body">
+          <strong class="c-title">与当前 P0 实现的关系</strong>
+          <p>P0 只交付“身份与地图”垂直切片，<strong>不实现</strong>资源包清单、预加载门禁与 OSS 接入：当前 Web 是单个 SPA，MapLibre 随主包静态加载，定位门禁与游戏共用同一入口，底图使用主题清单中的 CARTO 公共样式占位。已守住的边界是：定位门禁通过前不渲染地图或游戏内容，主题静态资源不经过 API。落地页拆分、按需加载 MapLibre、资源包预加载与 OSS 托管排入 P3/P4（见第 13 节）。</p>
+        </div>
       </div>
     </section>
 
@@ -1284,9 +1338,9 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
 
       <h3><span class="h-index">9.2</span>一个主题包由什么组成</h3>
       <div class="code-card single">
-        <div class="code-head"><span>主题包目录 · 以三国为例</span><span>SERVER + WEB MANIFEST</span></div>
+        <div class="code-head"><span>主题包目录 · 以三国为例</span><span>SERVER + WEB MANIFEST + OSS ASSET PACK</span></div>
         <pre><code>theme-three-kingdoms/
-├─ manifest.ts      // id、版本、术语、配色、图标、地图样式 URL（可下发前端）
+├─ manifest.ts      // id、版本、术语、配色、地图样式与 assetPack 元数据（可下发前端）
 ├─ schema.ts        // 单位类型、稀有度、属性 key / 默认值 / 边界 / 显示名
 ├─ calendar.ts      // 历法：游戏时间字符串 ↔ 规范时间；步进与格式化
 ├─ prompts/
@@ -1294,9 +1348,11 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
 │  └─ narration.md  // 叙事语气、事件粒度与输出风格
 ├─ invariants.ts    // 服务端纯函数：资源不为负、都城规则、移动范围等
 ├─ operations.ts    // 允许的操作白名单；极少数主题自定义 handler
+├─ assets/          // 表现层资源包源文件：地图样式/瓦片、图标、头像、音频、字体
+│  └─ manifest.json // 文件清单（相对路径、字节数、SHA-256、用途）；发布时上传 OSS
 └─ seeds/           // 开局剧本模板：玩家、城池、单位、物品、startAt、turnStep</code></pre>
       </div>
-      <p>主题包是<strong>随仓库发布、带版本的一等代码包</strong>，不是管理员随手粘进后台的一段自由 Prompt。游戏实例只保存 <code>themeId</code>、<code>themeVersion</code> 与数据（剧本种子、模型配置、房规、时间参数）。服务端按版本加载主题；前端只能得到 <code>manifest</code> 的表现子集（术语、配色、图标、地图样式、属性标签），<strong>拿不到规则 Prompt 与不变量源码</strong>。</p>
+      <p>主题包是<strong>随仓库发布、带版本的一等代码包</strong>，不是管理员随手粘进后台的一段自由 Prompt。游戏实例只保存 <code>themeId</code>、<code>themeVersion</code> 与数据（剧本种子、模型配置、房规、时间参数）。服务端按版本加载主题；前端只能得到 <code>manifest</code> 的表现子集（术语、配色、图标、地图样式、属性标签与 <code>assetPack</code> 的版本/公读基地址），<strong>拿不到规则 Prompt 与不变量源码</strong>。资源包文件是纯静态表现资源，构建/部署时按 <code>&lt;themeId&gt;/&lt;themeVersion&gt;/&lt;packRev&gt;/</code> 上传阿里云 OSS 等对象存储，由前端预加载门禁直接读取，不经过 API。</p>
 
       <h3><span class="h-index">9.3</span>核心固定什么，主题决定什么</h3>
       <div class="split">
@@ -1309,6 +1365,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
             <li>设备、围栏、可信绑定、配对与权限</li>
             <li>LLM 操作协议、校验流程、Reducer、审计记录</li>
             <li><code>history</code> / <code>current_state</code> 的语义与上下文装配</li>
+            <li>资源包定位协议与预加载门禁（不绑定具体云厂商）</li>
             <li>数值属性必须是有限数字、描述必填等通用约束</li>
           </ul>
         </div>
@@ -1321,7 +1378,8 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
             <li>游戏时间步长、历法格式与 <code>startAt</code> 示例</li>
             <li>L1 规则 Prompt、裁定口径、叙事口吻与房规模板</li>
             <li>服务端不变量与额外操作限制</li>
-            <li>地图样式、配色、图标、属性面板文案</li>
+            <li>地图样式、配色、图标、头像、音频、字体与属性面板文案</li>
+            <li>资源包清单（必需文件、字节数、哈希、版本）及其发布产物</li>
             <li>开局剧本种子，以及后续的胜利/结束条件</li>
           </ul>
         </div>
@@ -1355,6 +1413,8 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
             <tr><td><strong>叙事或指令触发 XSS</strong></td><td>模型与玩家文本一律作为纯文本或净化 Markdown 渲染；禁止 <code>innerHTML</code> 直插；CSP 限制脚本来源，减少凭证被页面脚本读取的机会。</td></tr>
             <tr><td><strong>模型成本失控</strong></td><td>单条指令长度、每玩家单位数、输入 token 预算、最大输出 token、每局限额与每日用量告警；开放注册式接口不在范围内。</td></tr>
             <tr><td><strong>数据丢失</strong></td><td>PostgreSQL 每日备份并定期恢复演练；history 只追加；结算尝试完整留痕；围栏与种子数据同库备份。</td></tr>
+            <tr><td><strong>OSS 资源包泄露秘密、被误写或盗刷</strong></td><td>公读桶只存表现层静态资源（地图、图标、头像、音频、字体），绝不放 Prompt、不变量、密钥或玩家数据；关闭目录列举、限制 CORS 为 Web 来源 <code>GET</code>/<code>HEAD</code>；写入只由部署脚本用服务端 RAM 凭据执行，凭据不进仓库/前端；开启 OSS/CDN 流量告警与费用上限。</td></tr>
+            <tr><td><strong>资源包加载失败或版本错配</strong></td><td>资源包 URL 带主题版本/修订号且内容不可变，游戏固定使用其 <code>themeVersion</code>；客户端预加载门禁校验文件数与字节数，失败可重试且不进入半成品地图；落地页不依赖资源包，OSS 故障时认领与配对仍可用。</td></tr>
           </tbody>
         </table>
       </div>
@@ -1363,16 +1423,16 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
       <div class="two-col">
         <div class="panel">
           <p class="kicker">DEPLOYMENT</p>
-          <h4>单机 Docker Compose</h4>
-          <p>一台小 VPS 上运行 <code>caddy</code>、<code>api</code>、<code>worker</code>、<code>postgres</code> 与静态前端，地图瓦片作为静态目录或单独容器。Caddy 负责自动 HTTPS 与同源反向代理：<code>/</code> → 前端静态文件，<code>/api</code> → API，<code>/tiles</code> → 瓦片。Web 与 API 仍是两个独立构建、独立部署的产物。</p>
+          <h4>单机 Docker Compose + OSS/CDN</h4>
+          <p>一台小 VPS 上只运行 <code>caddy</code>、<code>api</code>、<code>worker</code>、<code>postgres</code> 与轻量 Web 壳/落地页；Caddy 负责自动 HTTPS，并反向代理 <code>/api</code> → API、提供极小的 <code>/</code> 入口页面。地图样式、区域瓦片/PMTiles 与主题资源包全部上传阿里云 OSS 公读桶，配置 HTTPS 自定义域名、精确 CORS 与 CDN 缓存，由浏览器直连读取，不占 VPS 带宽。部署脚本负责上传带哈希的不可变版本、更新 <code>assetPack</code> 元数据与清理过期版本；Web 壳也可整体挪到同一静态托管。本地开发可用同源 <code>/tiles</code> 或公共样式源（如当前 P0 的 CARTO）占位。Web 与 API 仍是两个独立构建、独立部署的产物。</p>
         </div>
         <div class="panel">
           <p class="kicker">OPERATIONS</p>
           <h4>最小可观测性</h4>
-          <p>结构化 JSON 日志，带 <code>requestId</code> / <code>gameId</code> / <code>turnId</code>，但绝不含令牌、API Key、原文坐标；关键指标是回合结算耗时、模型尝试次数与 token 用量、<code>FAILED</code> 回合数、认领成功/限流计数。管理 CLI 负责初始化、重试与设备重置。</p>
+          <p>结构化 JSON 日志，带 <code>requestId</code> / <code>gameId</code> / <code>turnId</code>，但绝不含令牌、API Key、原文坐标；关键指标是回合结算耗时、模型尝试次数与 token 用量、<code>FAILED</code> 回合数、认领成功/限流计数，以及资源包预加载耗时与失败率（客户端上报或 CDN 日志）。管理 CLI 负责初始化、重试、设备重置与资源包发布。</p>
         </div>
       </div>
-      <p>MVP 明确<strong>不需要</strong> Redis、消息中间件、Kubernetes、独立搜索集群。未来真要扩展，路径也很直接：多个 Worker 竞争同一队列、对象存储放头像与瓦片、PostGIS 处理更多围栏、托管 PostgreSQL 与通知服务；核心契约无需改变。</p>
+      <p>MVP 明确<strong>不需要</strong> Redis、消息中间件、Kubernetes、独立搜索集群。未来真要扩展，路径也很直接：多个 Worker 竞争同一队列、主题资源包与地图瓦片从 P4 起托管在 OSS/CDN、头像等玩家上传物后续再进对象存储（须走服务端鉴权写入，不混入公读资源包）、PostGIS 处理更多围栏、托管 PostgreSQL 与通知服务；核心契约无需改变。</p>
 
       <div class="callout open">
         <span class="ico">!</span>
@@ -1430,8 +1490,8 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
       <div class="qa-list">
         <article class="qa">
           <div class="qa-head"><span class="qa-id">Q1</span><h3>技术栈</h3><span class="pill">技术</span></div>
-          <p>默认采用 TypeScript 全栈（Fastify API + Worker + React/Vite Web）+ PostgreSQL + MapLibre，单机 Docker Compose 部署。你是否有必须使用的语言、数据库、地图服务或已有云资源？</p>
-          <div class="qa-default"><span>建议默认</span>接受默认栈，先跑通垂直切片；若你有更熟的技术，现在更换成本最低，架构边界不变。</div>
+          <p>默认采用 TypeScript 全栈（Fastify API + Worker + React/Vite Web）+ PostgreSQL + MapLibre，单机 Docker Compose 部署；主题资源包与地图瓦片走阿里云 OSS + CDN（P4 接入）。你是否有必须使用的语言、数据库、地图服务或已有云资源（尤其是 OSS bucket、HTTPS 自定义域名与 CORS 能力）？</p>
+          <div class="qa-default"><span>建议默认</span>接受默认栈，先跑通垂直切片；若你已有阿里云 OSS/CDN 与备案 HTTPS 域名，按公共只读桶 + 服务端部署脚本写入设计；若没有，P0–P3 继续用公共样式源占位，不影响架构边界。</div>
         </article>
         <article class="qa">
           <div class="qa-head"><span class="qa-id">Q2</span><h3>同地好友与例外认领</h3><span class="pill">规则</span></div>
@@ -1494,7 +1554,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
           <div class="phase">P0<small>身份与地图</small></div>
           <div>
             <h4>骨架：把“谁在玩”和“世界长什么样”立起来</h4>
-            <p>monorepo 与契约包、数据库迁移、ThemeRegistry 最小清单；设备注册/会话、围栏认领、可信设备配对/撤销；状态快照与 SSE；前端定位门禁、全屏地图壳、底部抽屉。</p>
+            <p>monorepo 与契约包、数据库迁移、ThemeRegistry 最小清单；设备注册/会话、围栏认领、可信设备配对/撤销；状态快照与 SSE；前端定位门禁、全屏地图壳、底部抽屉。<strong>不包含</strong>资源包预加载、独立落地页与 OSS 接入——P0 继续用主题清单里的公共底图样式占位，只守住“资源不经 API、门禁先于地图渲染”两条边界。</p>
             <p class="done"><strong>完成标准：</strong>真机 HTTPS 下在测试围栏内认领成功；第二个新浏览器无法再次认领；已绑定设备离开围栏仍被识别；配对新增设备、撤销设备即时生效。</p>
           </div>
         </div>
@@ -1518,16 +1578,16 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
           <div class="phase">P3<small>主题与触控体验</small></div>
           <div>
             <h4>完整做一个主题，用另一个验证边界</h4>
-            <p>任选一个主题完整实现 Prompt、schema、不变量、地图皮肤、种子与竖屏交互；另一个主题以最小清单与种子验证可替换性，核心不写主题分支；完善设备管理、历史时间线、空/错/加载状态。</p>
-            <p class="done"><strong>完成标准：</strong>在 390×844 视口与一台真实手机上完整打完 3 个回合；更换主题不修改引擎、API 或数据模型；定位拒绝、失败与恢复路径可演示。</p>
+            <p>任选一个主题完整实现 Prompt、schema、不变量、地图皮肤与资源包、种子与竖屏交互；另一个主题以最小清单与种子验证可替换性，核心不写主题分支；完善设备管理、历史时间线、空/错/加载状态。前端拆出轻量落地页（定位门禁 + 认领/配对）与游戏入口，MapLibre 改为按需加载；主题资源包清单落契约，加入资源预加载门禁（进度、失败重试、Cache Storage 缓存与版本清理）。</p>
+            <p class="done"><strong>完成标准：</strong>在 390×844 视口与一台真实手机上完整打完 3 个回合；更换主题不修改引擎、API 或数据模型；定位拒绝、失败与恢复路径可演示；资源包加载完整才进入游戏，加载失败可重试且落地页认领/配对不受影响。</p>
           </div>
         </div>
         <div class="roadmap-step">
           <div class="phase">P4<small>上线加固</small></div>
           <div>
             <h4>让朋友真正能在手机上玩起来</h4>
-            <p>Docker Compose 一键部署、Caddy TLS、备份与恢复脚本、限流、结构化日志与基础指标、管理 CLI（初始化、重试、重置设备、轮换 Key）。</p>
-            <p class="done"><strong>完成标准：</strong>手机蜂窝网络可通过 HTTPS 游玩；完成一次数据库恢复演练；模型故障不会破坏世界状态；设备撤销与最后一台保护可用。</p>
+            <p>Docker Compose 一键部署、Caddy TLS、备份与恢复脚本、限流、结构化日志与基础指标、管理 CLI（初始化、重试、重置设备、轮换 Key）。主题资源包与区域瓦片/PMTiles 上传阿里云 OSS 公读桶并配置 HTTPS 自定义域名、精确 CORS、CDN 缓存与不可变版本；部署脚本更新公开清单里的 <code>assetPack</code> 元数据；Web 壳与落地页保持小体积同源部署。</p>
+            <p class="done"><strong>完成标准：</strong>手机蜂窝网络可通过 HTTPS 游玩；资源包字节不经过 API 进程、直接从 OSS/CDN 到达手机且缓存头/版本更新正确；完成一次数据库恢复演练；模型故障不会破坏世界状态；设备撤销与最后一台保护可用。</p>
           </div>
         </div>
       </div>
@@ -1542,7 +1602,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
     </section>
 
     <footer class="doc-footer">
-      <div><strong>一图，一令，一回合。</strong>位置驱动 · LLM 裁决的游戏框架 · 架构审阅 v0.1</div>
+      <div><strong>一图，一令，一回合。</strong>位置驱动 · LLM 裁决的游戏框架 · 架构审阅 v0.2</div>
       <div class="foot-right">2026-12-15 · 本文档是架构决策审阅稿，不构成最终接口规格<br>确认第 12 节后拆分为 ADR、OpenAPI 契约与数据库迁移。</div>
     </footer>
 

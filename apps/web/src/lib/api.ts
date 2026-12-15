@@ -31,6 +31,12 @@ export function describeError(error: unknown): string {
         return '配对码无效、已过期或已被使用。';
       case 'DEVICE_ALREADY_BOUND':
         return '此设备已绑定到其他玩家，无法改绑。';
+      case 'REVISION_CONFLICT':
+        return '草稿已在其他设备更新，已刷新为最新版本，请确认后重试。';
+      case 'TURN_CLOSED':
+        return '回合已进入裁决或已关闭，当前操作不可用。';
+      case 'IDEMPOTENCY_CONFLICT':
+        return '请求与之前的内容不一致，请刷新后重试。';
       default:
         return error.problem.detail ?? error.problem.title ?? '请求失败，请稍后重试。';
     }

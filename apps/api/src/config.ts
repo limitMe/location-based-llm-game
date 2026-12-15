@@ -26,6 +26,8 @@ export interface AppConfig {
   idempotencyTtlSeconds: number;
   webOrigin?: string;
   sseHeartbeatMs: number;
+  outboxPollMs: number;
+  inlineWorker?: boolean;
   logLevel: string;
   logger: boolean;
   rateLimit: RateLimitConfig;
@@ -81,6 +83,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     idempotencyTtlSeconds: intEnv(env.IDEMPOTENCY_TTL_SECONDS, 86_400, 'IDEMPOTENCY_TTL_SECONDS'),
     ...(env.WEB_ORIGIN?.trim() ? { webOrigin: env.WEB_ORIGIN.trim() } : {}),
     sseHeartbeatMs: intEnv(env.SSE_HEARTBEAT_MS, 15_000, 'SSE_HEARTBEAT_MS'),
+    outboxPollMs: intEnv(env.OUTBOX_POLL_MS, 250, 'OUTBOX_POLL_MS'),
+    ...(env.INLINE_WORKER !== undefined ? { inlineWorker: env.INLINE_WORKER === 'true' } : {}),
     logLevel: env.LOG_LEVEL?.trim() || 'info',
     logger,
     rateLimit: {
@@ -109,6 +113,7 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     pairingMaxTtlSeconds: 1800,
     idempotencyTtlSeconds: 86_400,
     sseHeartbeatMs: 60_000,
+    outboxPollMs: 25,
     logLevel: 'silent',
     logger: false,
     rateLimit: {
