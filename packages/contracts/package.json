@@ -1,0 +1,31 @@
+{
+  "name": "@geo/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./openapi.json": "./openapi.json"
+  },
+  "files": [
+    "dist",
+    "openapi.json"
+  ],
+  "scripts": {
+    "generate": "tsx src/scripts/generate.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@asteasolutions/zod-to-openapi": "7.3.4",
+    "openapi-typescript": "7.13.0"
+  }
+}

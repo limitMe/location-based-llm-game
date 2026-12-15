@@ -1,0 +1,26 @@
+{
+  "name": "@geo/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "cli": "tsx src/cli.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/cors": "11.4.3",
+    "@geo/contracts": "workspace:*",
+    "@geo/core": "workspace:*",
+    "@geo/db": "workspace:*",
+    "@geo/themes": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.9"
+  },
+  "devDependencies": {
+    "tsx": "4.23.16"
+  }
+}

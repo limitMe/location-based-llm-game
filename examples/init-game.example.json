@@ -1,0 +1,119 @@
+{
+  "title": "示例局 · 两席对垒",
+  "themeId": "three-kingdoms",
+  "themeVersion": "0.1.0",
+  "config": {
+    "startAt": "190-01-01",
+    "turnStep": { "amount": 3, "unit": "months" },
+    "claimMaxAccuracyMeters": 50,
+    "claimMaxAgeSeconds": 30
+  },
+  "currentState": {
+    "narrative": "初平元年春，北城与南城隔河相望，旧港无人驻守。",
+    "keyFacts": ["北城屯田已见成效", "旧港仓库仍封存着前朝物资"],
+    "openThreads": ["谁先取得旧港的控制权？"]
+  },
+  "players": [
+    {
+      "key": "wei",
+      "name": "魏氏",
+      "description": "据北城，粮足兵精。",
+      "rankLevel": 3,
+      "rankTitle": "奋武将军",
+      "status": "unclaimed",
+      "attributes": { "experience": 80, "prestige": 60 },
+      "fence": {
+        "type": "circle",
+        "center": { "lat": 31.231929, "lng": 121.4737 },
+        "radiusMeters": 55
+      }
+    },
+    {
+      "key": "shu",
+      "name": "蜀氏",
+      "description": "据南城，民心归附。",
+      "rankLevel": 2,
+      "rankTitle": "别部司马",
+      "status": "unclaimed",
+      "attributes": { "experience": 50, "prestige": 45 },
+      "fence": {
+        "type": "circle",
+        "center": { "lat": 31.229636, "lng": 121.475248 },
+        "radiusMeters": 55
+      }
+    }
+  ],
+  "cities": [
+    {
+      "key": "north",
+      "name": "北城",
+      "description": "魏氏治所，城防坚固。",
+      "isCapital": true,
+      "ownerKey": "wei",
+      "lat": 31.2335,
+      "lng": 121.473,
+      "attributes": { "defense": 80, "food": 900, "order": 75 }
+    },
+    {
+      "key": "south",
+      "name": "南城",
+      "description": "蜀氏治所，商旅辐辏。",
+      "isCapital": false,
+      "ownerKey": "shu",
+      "lat": 31.2275,
+      "lng": 121.476,
+      "attributes": { "defense": 60, "food": 650, "order": 70 }
+    },
+    {
+      "key": "harbor",
+      "name": "旧港",
+      "description": "无人驻守的旧港，仓库里堆着前朝物资。",
+      "isCapital": false,
+      "ownerKey": null,
+      "lat": 31.2302,
+      "lng": 121.4795,
+      "attributes": { "defense": 25, "food": 100, "order": 30 }
+    }
+  ],
+  "units": [
+    {
+      "key": "wei_guard",
+      "name": "北城卫队",
+      "description": "驻守北城的主力。",
+      "type": "leader",
+      "controllerKey": "wei",
+      "locationCityKey": "north",
+      "attributes": { "troops": 2800, "loyalty": 90, "valor": 82 }
+    },
+    {
+      "key": "shu_scout",
+      "name": "南城斥候",
+      "description": "在旧港外围游弋的轻骑。",
+      "type": "cavalry",
+      "controllerKey": "shu",
+      "lat": 31.229,
+      "lng": 121.478,
+      "attributes": { "troops": 700, "loyalty": 85, "valor": 74 }
+    }
+  ],
+  "items": [
+    {
+      "key": "north_grain",
+      "name": "粮草",
+      "description": "北城粮仓的存粮。",
+      "rarity": "common",
+      "quantity": 600,
+      "holder": { "type": "city", "key": "north" },
+      "attributes": { "quality": 65 }
+    },
+    {
+      "key": "harbor_seal",
+      "name": "旧港令箭",
+      "description": "传说可以号令旧港船工的信物。",
+      "rarity": "legendary",
+      "quantity": 1,
+      "holder": { "type": "city", "key": "harbor" },
+      "attributes": { "quality": 90 }
+    }
+  ]
+}
