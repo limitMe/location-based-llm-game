@@ -19,13 +19,22 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-drag: none;
 }
 
 html,
 body,
 #root {
+  width: 100%;
   height: 100%;
   margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 html {
@@ -34,13 +43,29 @@ html {
 }
 
 body {
+  position: fixed;
+  inset: 0;
   font-family: var(--font-sans);
   background: #0d1c1a;
   color: var(--c-ink);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overscroll-behavior: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable="true"],
+[contenteditable=""] {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+img,
+a {
+  -webkit-user-drag: none;
 }
 
 button,
@@ -612,6 +637,118 @@ code {
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
+}
+
+.claim-identity-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--c-accent) 34%, var(--c-line));
+  background: color-mix(in srgb, var(--c-accent) 7%, var(--c-bg));
+}
+
+.claim-identity-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.claim-identity-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--c-accent);
+}
+
+.claim-identity-head strong {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.onboarding-card .claim-identity-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-muted);
+}
+
+.claim-candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.claim-candidate {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--c-line);
+  background: color-mix(in srgb, var(--c-surface) 88%, transparent);
+  text-align: left;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.claim-candidate:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.claim-candidate.is-selected {
+  border-color: var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 11%, var(--c-surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-accent) 16%, transparent);
+}
+
+.claim-candidate-radio {
+  flex: none;
+  position: relative;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--c-muted) 72%, transparent);
+}
+
+.claim-candidate.is-selected .claim-candidate-radio {
+  border-color: var(--c-accent);
+}
+
+.claim-candidate.is-selected .claim-candidate-radio::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--c-accent);
+}
+
+.claim-candidate-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.claim-candidate-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--c-ink);
+}
+
+.claim-candidate-rank {
+  font-weight: 500;
+  color: var(--c-muted);
+}
+
+.claim-candidate-desc {
+  font-size: 12px;
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--c-ink) 78%, var(--c-muted));
 }
 
 .onboarding-divider {

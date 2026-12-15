@@ -10,6 +10,8 @@ import {
   RevokeDeviceResponseSchema,
 } from './auth.js';
 import {
+  ClaimCandidatesRequestSchema,
+  ClaimCandidatesResponseSchema,
   ClaimRequestSchema,
   ClaimResponseSchema,
   ConfirmOrdersRequestSchema,
@@ -107,6 +109,24 @@ registry.registerPath({
   responses: {
     200: { description: 'Public game info', content: json(PublicGameResponseSchema) },
     404: problem('Game not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/games/{gameId}/claim/candidates',
+  tags: ['identity'],
+  summary: 'List unclaimed seats whose fences contain the provided fresh fix',
+  request: {
+    params: GameIdParams,
+    body: { required: true, content: json(ClaimCandidatesRequestSchema) },
+  },
+  responses: {
+    200: { description: 'Matching claimable players (empty when none match)', content: json(ClaimCandidatesResponseSchema) },
+    400: problem('Invalid input'),
+    401: problem('Missing, expired or revoked session'),
+    409: problem('CLAIM_UNAVAILABLE for an unusable location sample'),
+    429: problem('Rate limited'),
   },
 });
 

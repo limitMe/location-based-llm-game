@@ -9,7 +9,6 @@ import {
 import {
   compileCircleFence,
   destinationPoint,
-  findFenceOverlaps,
   isValidLatLng,
   normalizePolygonFence,
   uuidv7,
@@ -118,7 +117,7 @@ const SeedConfigSchema = z
     maxOrderChars: z.number().int().positive().max(4000).default(600),
     maxRepairAttempts: z.number().int().min(0).max(5).default(1),
     maxHistoryFull: z.number().int().min(1).max(50).default(10),
-    claimMaxAccuracyMeters: z.number().positive().max(1000).default(50),
+    claimMaxAccuracyMeters: z.number().positive().max(1000).default(1000),
     claimMaxAgeSeconds: z.number().int().positive().max(300).default(30),
     modelProfileId: z.string().max(100).nullable().default(null),
     houseRules: z.string().max(4000).default(''),
@@ -171,7 +170,8 @@ function assertUniqueKeys(label: string, keys: string[]): void {
 
 /**
  * Create a complete game from a validated seed document: game row, player
- * seats, claim fences (pairwise non-overlapping), cities, units and items.
+ * seats, claim fences (overlaps allowed so nearby players can choose a seat),
+ * cities, units and items.
  * Everything is inserted in one transaction; any validation error aborts
  * before touching the database.
  */
@@ -273,17 +273,6 @@ export async function seedGame(
         createdAt: now,
       });
     }
-  }
-
-  const overlaps = findFenceOverlaps(
-    fenceRows.map((fence) => ({ playerId: fence.playerId, geometry: fence.geometry })),
-  );
-  if (overlaps.length > 0) {
-    const keyById = new Map([...playerIdByKey.entries()].map(([key, id]) => [id, key]));
-    const text = overlaps
-      .map(([a, b]) => `${keyById.get(a) ?? a} ↔ ${keyById.get(b) ?? b}`)
-      .join(', ');
-    throw new Error(`Claim fences of unclaimed seats must not overlap: ${text}`);
   }
 
   // Cities ------------------------------------------------------------------
@@ -502,7 +491,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
         maxOrderChars: 600,
         maxRepairAttempts: 1,
         maxHistoryFull: 10,
-        claimMaxAccuracyMeters: 50,
+        claimMaxAccuracyMeters: 1000,
         claimMaxAgeSeconds: 30,
         modelProfileId: null,
         houseRules: '',
@@ -666,7 +655,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
       maxOrderChars: 600,
       maxRepairAttempts: 1,
       maxHistoryFull: 10,
-      claimMaxAccuracyMeters: 50,
+      claimMaxAccuracyMeters: 1000,
       claimMaxAgeSeconds: 30,
       modelProfileId: null,
       houseRules: '',

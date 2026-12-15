@@ -766,7 +766,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
         <li><strong>前端定位门禁。</strong> 应用只通过 HTTPS 提供。进入游戏前必须获得地理定位权限；权限被拒绝只显示授权引导，<strong>不使用 IP 粗定位降级</strong>。需要认领时还必须在现场取到一次高精度定位。</li>
         <li><strong>设备注册与会话。</strong> 浏览器首次访问向 API 注册设备，获得随机设备凭证并保存在 IndexedDB；服务端只保存哈希。之后用设备凭证换短期会话，不设用户名和密码。</li>
         <li><strong>已绑定 → 直接进入。</strong> 后端按设备绑定返回对应玩家，此时不再检查当前位置，也不要求仍在初始围栏内。原围栏早已消耗，不会影响这台设备。</li>
-        <li><strong>未绑定 → 尝试原子认领。</strong> 前端随请求提交一次刚取得的定位 <code>{lat, lng, accuracy, capturedAt}</code>。后端在一个事务中查找<strong>未消耗且包含该点</strong>的围栏，按精度与新鲜度规则过滤；命中则消耗围栏并绑定设备，返回该玩家；否则只返回通用的“当前不可认领”，提示用可信设备配对。</li>
+        <li><strong>未绑定 → 先展示身份，再确认认领。</strong> 前端随请求提交一次刚取得的定位 <code>{lat, lng, accuracy, capturedAt}</code>，候选接口返回<strong>未消耗且包含该点</strong>的未认领身份；认领页据此展示“你的身份”，同时命中多个时让玩家选择其中一个，再以 <code>playerId</code> 提交原子认领。命中则消耗围栏并绑定设备；否则返回通用失败并提示用可信设备配对。</li>
         <li><strong>配对扩展新浏览器。</strong> 新浏览器先拥有自己的未绑定设备身份。已可信设备调用 API 生成配对码（同时可呈现为二维码或链接）；新浏览器兑换后，后端创建同一玩家的新可信绑定，不需要它位于任何围栏内。该浏览器仍需通过前端定位门禁。</li>
         <li><strong>撤销设备。</strong> 删除某台可信设备会立即吊销它的全部会话并关闭其 SSE 连接。若它是最后一台可信设备，API 拒绝删除；需要先添加新设备，或由管理员 CLI 人工恢复。</li>
       </ol>
@@ -777,10 +777,10 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
           <strong class="c-title">围栏匹配与安全卫生</strong>
           <ul>
             <li><strong>几何：</strong>统一用 WGS84 GeoJSON 存储；圆形在服务端按半径处理或编译为多边形；点落在边界上视为命中。</li>
-            <li><strong>初始化校验：</strong>不同未认领席位的围栏必须两两不相交，否则“命中某个围栏”本身就有歧义，游戏初始化直接拒绝。</li>
-            <li><strong>精度与新鲜度：</strong>默认要求 <code>accuracy ≤ 50m</code>（可按游戏配置，且不得大于围栏容许值）且 <code>capturedAt</code> 距服务端收到不超过 30 秒；不满足时不认领，提示用户到开阔处重试。</li>
+            <li><strong>多身份命中：</strong>允许不同未认领席位的围栏重叠以支持同地好友；认领页先调用候选接口展示当前定位命中的身份，命中多个时由玩家选择后凭 <code>playerId</code> 认领。</li>
+            <li><strong>精度与新鲜度：</strong>默认要求 <code>accuracy ≤ 1000m</code>（可按游戏配置，且不得大于围栏容许值）且 <code>capturedAt</code> 距服务端收到不超过 30 秒；不满足时不认领，提示用户到开阔处重试。</li>
             <li><strong>原子性：</strong>以条件更新消耗围栏（<code>WHERE consumed_at IS NULL</code>）并建立唯一绑定；两个浏览器同时认领会话时，只有一个事务成功，另一个得到相同的通用失败。</li>
-            <li><strong>隐私：</strong>围栏几何永不下发；认领失败不透露“命中了哪个围栏”或“附近是否有围栏”；认领接口限流；原始坐标不写入日志，只记录围栏 ID 与结果。</li>
+            <li><strong>隐私：</strong>围栏几何永不下发；仅对持有有效新鲜定位的设备返回其命中的身份（不返回围栏位置）；认领失败不透露其他围栏信息；候选与认领接口限流；原始坐标不写入日志。</li>
           </ul>
         </div>
       </div>
@@ -805,7 +805,7 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
         <span class="ico">?</span>
         <div class="c-body">
           <strong class="c-title">一个由需求直接推出的限制：同地好友</strong>
-          <p>“新浏览器即使在同一围栏内也不会创建新玩家”加上“不同围栏必须不重叠”，意味着住在一起或常在同一地点的两位朋友无法各自用 GPS 完成认领。默认我建议保持严格规则，同时预留一个<strong>管理员一次性认领邀请</strong>作为显式例外（前端仍要求定位权限）。这需要你在 Q2 拍板。</p>
+          <p>“新浏览器即使在同一围栏内也不会创建新玩家”曾配合“不同围栏必须不重叠”，会让住在一起或常在同一地点的朋友无法各自用 GPS 完成认领。现已允许围栏重叠：同一位置命中多个未认领身份时，由玩家在认领页明确选择其中一个，每个身份仍只能被认领一次。</p>
         </div>
       </div>
     </section>
@@ -1178,14 +1178,14 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
           <tbody>
             <tr><td><strong>设备与会话</strong></td><td><span class="method post">POST</span><code>/devices</code><br><span class="method post">POST</span><code>/sessions</code></td><td>注册一个未绑定浏览器设备（绑定到指定 <code>gameId</code>），返回只显示一次的随机凭证；用设备凭证换短期会话与“我当前绑定的玩家（若有）”。</td></tr>
             <tr><td><strong>公开清单</strong></td><td><span class="method get">GET</span><code>/games/{gameId}/public</code></td><td>无需绑定：轻量落地页只需这一个很小的 JSON（游戏基础信息、主题表现子集与 <code>assetPack</code> 版本/公读基地址）；不返回资源包文件内容，也不要求加载地图运行时。</td></tr>
-            <tr><td><strong>入场</strong></td><td><span class="method post">POST</span><code>/games/{gameId}/claim</code></td><td>提交一次定位尝试原子认领；已绑定设备幂等返回本人且不检查围栏；失败统一返回 <code>CLAIM_UNAVAILABLE</code>。</td></tr>
+            <tr><td><strong>入场</strong></td><td><span class="method post">POST</span><code>/games/{gameId}/claim/candidates</code><br><span class="method post">POST</span><code>/games/{gameId}/claim</code></td><td><code>candidates</code> 用一次新鲜定位返回命中的未认领身份供页面展示与选择；<code>claim</code> 提交定位与可选的 <code>playerId</code> 原子认领；已绑定设备幂等返回本人且不检查围栏；失败统一返回 <code>CLAIM_UNAVAILABLE</code>。</td></tr>
             <tr><td><strong>状态</strong></td><td><span class="method get">GET</span><code>/games/{gameId}/state</code><br><span class="method get">GET</span><code>/games/{gameId}/events</code></td><td>快照包含：我、全部实体、<code>current_state</code>、history 分页、我的草稿与确认状态、全员确认计数、阶段、<code>deadlineAt</code>、<code>serverTime</code>、<code>stateVersion</code>。第二条是 SSE 流。均要求已绑定。</td></tr>
             <tr><td><strong>回合指令</strong></td><td><span class="method put">PUT</span><code>/games/{gameId}/turns/{turn}/orders/me</code><br><span class="method post">POST</span><code>/games/{gameId}/turns/{turn}/orders/me/confirm</code></td><td><code>PUT</code> 整体替换草稿指令集合，带 <code>If-Match: revision</code>；<code>confirm</code> 锁定当前版本（空集合 = 待命），带 <code>Idempotency-Key</code>，原子触发 FROZEN→COLLECTING 或计入全员确认。</td></tr>
             <tr><td><strong>可信设备</strong></td><td><span class="method get">GET</span><code>/games/{gameId}/me/devices</code><br><span class="method post">POST</span><code>/games/{gameId}/me/device-pairings</code><br><span class="method post">POST</span><code>/games/{gameId}/device-pairings/{code}/redeem</code><br><span class="method del">DELETE</span><code>/games/{gameId}/me/devices/{deviceId}</code></td><td>列出设备；由可信设备签发一次性配对码（默认 TTL 10 分钟）；新设备用自己的会话兑换，成为同一玩家的新可信设备；删除设备立即吊销其全部会话，最后一台返回 409。</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="caption">未绑定设备只能访问公开清单、设备注册、会话、<code>claim</code> 与 <code>redeem</code>；所有游戏内容、回合与设备管理接口都要求已绑定会话。初始化游戏、写入围栏与模型配置、重试失败结算、重置设备等管理操作由 CLI 完成（或后续加独立的后台管理页），不混入玩家 API。资源包与地图瓦片由对象存储直接提供，API 不代理这些字节。</p>
+      <p class="caption">未绑定设备只能访问公开清单、设备注册、会话、<code>claim/candidates</code>、<code>claim</code> 与 <code>redeem</code>；所有游戏内容、回合与设备管理接口都要求已绑定会话。初始化游戏、写入围栏与模型配置、重试失败结算、重置设备等管理操作由 CLI 完成（或后续加独立的后台管理页），不混入玩家 API。资源包与地图瓦片由对象存储直接提供，API 不代理这些字节。</p>
 
       <h3><span class="h-index">7.1</span>契约约定</h3>
       <div class="check-grid">
@@ -1495,8 +1495,8 @@ th.w-1{width:18%} th.w-2{width:26%} th.w-3{width:22%}
         </article>
         <article class="qa">
           <div class="qa-head"><span class="qa-id">Q2</span><h3>同地好友与例外认领</h3><span class="pill">规则</span></div>
-          <p>不同玩家的围栏必须不重叠，所以同住或常在同一个地点的朋友无法各自用 GPS 认领。是否允许管理员签发一次性“认领邀请”，指定玩家在任意地点（仍需定位权限）完成绑定？</p>
-          <div class="qa-default"><span>建议默认</span>默认不开放重叠围栏；保留管理员邀请作为显式例外，不在普通玩家界面暴露。</div>
+          <p>同住或常在同一个地点的朋友需要各自用 GPS 认领；过去围栏不重叠的约束会把多人阻挡在外。</p>
+          <div class="qa-default"><span>建议默认</span>允许围栏重叠：定位同时命中多个未认领身份时，在认领页展示身份列表并由玩家自行选择；仍保留配对码作为可信设备入口。</div>
         </article>
         <article class="qa">
           <div class="qa-head"><span class="qa-id">Q3</span><h3>空确认、时钟与撤回</h3><span class="pill">规则</span></div>

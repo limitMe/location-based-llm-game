@@ -13,6 +13,7 @@ import {
 import {
   authorizedHeaders,
   claim,
+  claimCandidates,
   createSession,
   createTestContext,
   fenceCenterFor,
@@ -55,7 +56,7 @@ describe('P0 identity: devices, sessions, geofence claim, snapshot', () => {
     expect(body.game.themeId).toBe('three-kingdoms');
     expect(body.theme.id).toBe('three-kingdoms');
     expect(body.theme.terms.player).toBe('诸侯');
-    expect(body.claimPolicy).toEqual({ maxAccuracyMeters: 50, maxAgeSeconds: 30 });
+    expect(body.claimPolicy).toEqual({ maxAccuracyMeters: 1000, maxAgeSeconds: 30 });
     expect(body.serverTime).toBeTruthy();
     expect(res.body).not.toContain('你是冷兵器');
     expect(res.body).not.toContain('prompts');
@@ -248,6 +249,65 @@ describe('P0 identity: devices, sessions, geofence claim, snapshot', () => {
     expect(state.statusCode).toBe(403);
   });
 
+  it('lists matching claim candidates without consuming them, and claims the chosen overlapping seat', async () => {
+    const { buildDemoSeed } = await import('./services/seed.js');
+    const firstSeed = buildDemoSeed();
+    const sharedFence = JSON.parse(JSON.stringify(firstSeed.players[0]!.fence));
+    firstSeed.players[1]!.fence = sharedFence;
+    firstSeed.players[2]!.fence = sharedFence;
+    const ctx = await setup({ seed: firstSeed });
+    const center = { lat: sharedFence.center.lat, lng: sharedFence.center.lng };
+    const actor = await registerActor(ctx.app, ctx.gameId, '多人现场');
+    const fix = freshLocation(center.lat, center.lng);
+
+    const preview = await claimCandidates(ctx.app, ctx.gameId, actor.token, fix);
+    expect(preview.statusCode).toBe(200);
+    const candidates = preview.body.candidates as Array<{ id: string; name: string }>;
+    expect(candidates).toHaveLength(3);
+    expect(candidates.map((c) => c.id)).toEqual(ctx.seeded.players.map((p) => p.id));
+
+    const [unchangedGame] = await ctx.db.select().from(games).where(eq(games.id, ctx.gameId));
+    expect(unchangedGame!.stateVersion).toBe(1);
+    const unconsumed = await ctx.db
+      .select()
+      .from(claimFences)
+      .where(eq(claimFences.gameId, ctx.gameId));
+    expect(unconsumed.every((fence) => fence.consumedAt === null)).toBe(true);
+
+    const outside = await claimCandidates(
+      ctx.app,
+      ctx.gameId,
+      actor.token,
+      freshLocation(center.lat + 0.05, center.lng + 0.05),
+    );
+    expect(outside.statusCode).toBe(200);
+    expect(outside.body.candidates).toEqual([]);
+
+    const selected = candidates[1]!;
+    const claimed = await claim(ctx.app, ctx.gameId, actor.token, fix, undefined, selected.id);
+    expect(claimed.statusCode).toBe(200);
+    expect((claimed.body.player as { id: string }).id).toBe(selected.id);
+
+    const fencesAfter = await ctx.db
+      .select()
+      .from(claimFences)
+      .where(eq(claimFences.gameId, ctx.gameId));
+    const consumed = fencesAfter.filter((fence) => fence.consumedAt !== null);
+    expect(consumed).toHaveLength(1);
+    expect(consumed[0]!.playerId).toBe(selected.id);
+
+    const secondActor = await registerActor(ctx.app, ctx.gameId, '第二台现场设备');
+    const remaining = await claimCandidates(ctx.app, ctx.gameId, secondActor.token, fix);
+    expect(remaining.statusCode).toBe(200);
+    expect(
+      (remaining.body.candidates as Array<{ id: string }>).map((c) => c.id),
+    ).toEqual(candidates.filter((c) => c.id !== selected.id).map((c) => c.id));
+
+    const wrongSeat = await claim(ctx.app, ctx.gameId, secondActor.token, fix, undefined, selected.id);
+    expect(wrongSeat.statusCode).toBe(409);
+    expect((wrongSeat.body as { code: string }).code).toBe('CLAIM_UNAVAILABLE');
+  });
+
   it('rejects claims outside fences, with poor accuracy, stale timestamps or future timestamps', async () => {
     const ctx = await setup();
     const target = ctx.seeded.players[0]!;
@@ -256,7 +316,7 @@ describe('P0 identity: devices, sessions, geofence claim, snapshot', () => {
 
     const cases = [
       freshLocation(center.lat + 0.05, center.lng + 0.05), // far away
-      freshLocation(center.lat, center.lng, { accuracy: 51 }), // too imprecise
+      freshLocation(center.lat, center.lng, { accuracy: 1001 }), // too imprecise
       freshLocation(center.lat, center.lng, { capturedAt: new Date(Date.now() - 31_000).toISOString() }),
       freshLocation(center.lat, center.lng, { capturedAt: new Date(Date.now() + 10_000).toISOString() }),
     ];

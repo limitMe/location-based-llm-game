@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiError, type PublicGameResponse } from '@geo/contracts';
+import { ApiError, type PlayerDTO, type PublicGameResponse } from '@geo/contracts';
 import { Spinner } from '../../components/Screens.js';
 import { api, describeError, newIdempotencyKey } from '../../lib/api.js';
 import { formatPairingInput, pairingDigits } from '../../lib/format.js';
@@ -13,6 +13,15 @@ interface OnboardingScreenProps {
   publicGame: PublicGameResponse;
 }
 
+function locationPayload(fix: GeoFix) {
+  return {
+    lat: fix.lat,
+    lng: fix.lng,
+    accuracy: fix.accuracy,
+    capturedAt: new Date(fix.capturedAt).toISOString(),
+  };
+}
+
 export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) {
   const { theme, claimPolicy } = publicGame;
   const queryClient = useQueryClient();
@@ -22,6 +31,8 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
   const setLastFix = useAppStore((s) => s.setLastFix);
   const dismissNotice = useAppStore((s) => s.dismissNotice);
 
+  const [candidates, setCandidates] = useState<PlayerDTO[] | null>(null);
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
   const [locating, setLocating] = useState(false);
   const [claimMessage, setClaimMessage] = useState<string | null>(null);
@@ -37,85 +48,72 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
     void queryClient.invalidateQueries({ queryKey: ['devices', gameId] });
   }, [gameId, queryClient]);
 
-  const attemptClaim = useCallback(
-    async (fix: GeoFix) => {
-      if (claimingRef.current) return;
+  const resolveCandidates = useCallback(
+    async (fix: GeoFix, preferredPlayerId: string | null = null): Promise<PlayerDTO[] | null> => {
       if (fix.accuracy > claimPolicy.maxAccuracyMeters) {
+        setCandidates(null);
+        setSelectedPlayerId(null);
         setClaimMessage(
           `当前定位精度约 ${Math.round(fix.accuracy)} 米，超过 ${claimPolicy.maxAccuracyMeters} 米上限。请到开阔处重新定位后再试。`,
         );
-        return;
+        return null;
       }
       if (Date.now() - fix.capturedAt > claimPolicy.maxAgeSeconds * 1000) {
+        setCandidates(null);
+        setSelectedPlayerId(null);
         setClaimMessage('定位结果已过期，请重新获取当前位置。');
-        return;
+        return null;
       }
-      claimingRef.current = true;
-      setClaiming(true);
-      setClaimMessage(null);
       try {
-        const result = await api.claim(
-          gameId,
-          {
-            location: {
-              lat: fix.lat,
-              lng: fix.lng,
-              accuracy: fix.accuracy,
-              capturedAt: new Date(fix.capturedAt).toISOString(),
-            },
-          },
-          newIdempotencyKey('claim'),
-        );
-        applyBindingSuccess(result.player, result.stateVersion);
-        invalidateAfterBinding();
-      } catch (error) {
-        if (error instanceof ApiError && error.code === 'CLAIM_UNAVAILABLE') {
-          // Uniform copy: never reveal whether a fence was hit or nearby.
+        const result = await api.getClaimCandidates(gameId, { location: locationPayload(fix) });
+        setCandidates(result.candidates);
+        setSelectedPlayerId((previous) => {
+          const wanted = preferredPlayerId ?? previous;
+          if (wanted && result.candidates.some((candidate) => candidate.id === wanted)) return wanted;
+          return result.candidates.length === 1 ? result.candidates[0]!.id : null;
+        });
+        if (result.candidates.length === 0) {
           setClaimMessage(
-            '当前无法通过 GPS 认领。若你已到达指定地点，请到开阔处稍后重试；如果已有可信设备，请在下方输入配对码。',
+            `当前位置没有命中任何可认领的${theme.terms.player}身份。请到达指定地点并在开阔处重试。`,
           );
+        } else {
+          setClaimMessage(null);
+        }
+        return result.candidates;
+      } catch (error) {
+        setCandidates(null);
+        setSelectedPlayerId(null);
+        if (error instanceof ApiError && error.code === 'CLAIM_UNAVAILABLE') {
+          setClaimMessage('定位结果不符合认领要求，请重新定位后再试。');
         } else if (error instanceof ApiError && error.code === 'DEVICE_REVOKED') {
           // Handled globally by the session controller.
         } else {
           setClaimMessage(describeError(error));
         }
-      } finally {
-        claimingRef.current = false;
-        setClaiming(false);
+        return null;
       }
     },
-    [claimPolicy.maxAccuracyMeters, claimPolicy.maxAgeSeconds, gameId, invalidateAfterBinding],
+    [claimPolicy.maxAccuracyMeters, claimPolicy.maxAgeSeconds, gameId, theme.terms.player],
   );
 
-  // Auto-attempt once when we already have a fresh, accurate fix from the gate.
+  // Look up matching identities once when we already have a fresh fix from the gate.
   useEffect(() => {
     if (autoTriedRef.current || !lastFix) return;
-    const ageMs = Date.now() - lastFix.capturedAt;
-    if (ageMs > claimPolicy.maxAgeSeconds * 1000) {
-      autoTriedRef.current = true;
-      setClaimMessage('当前定位结果已过期，请点击下方按钮重新获取。');
-      return;
-    }
-    if (lastFix.accuracy > claimPolicy.maxAccuracyMeters) {
-      autoTriedRef.current = true;
-      setClaimMessage(
-        `当前定位精度约 ${Math.round(lastFix.accuracy)} 米，需要不超过 ${claimPolicy.maxAccuracyMeters} 米。请到开阔处重新定位后再试。`,
-      );
-      return;
-    }
     autoTriedRef.current = true;
-    void attemptClaim(lastFix);
-  }, [attemptClaim, claimPolicy.maxAccuracyMeters, claimPolicy.maxAgeSeconds, lastFix]);
+    void resolveCandidates(lastFix);
+  }, [lastFix, resolveCandidates]);
 
   const handleLocateClaim = useCallback(async () => {
     if (locating || claimingRef.current) return;
     autoTriedRef.current = true;
     setLocating(true);
     setClaimMessage(null);
+    setCandidates(null);
+    setSelectedPlayerId(null);
     try {
       const fix = await requestCurrentFix({ timeoutMs: 12_000, maximumAgeMs: 0 });
       setLastFix(fix);
-      await attemptClaim(fix);
+      await resolveCandidates(fix);
     } catch (error) {
       const code = geolocationErrorCode(error);
       if (code === 1) {
@@ -126,7 +124,58 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
     } finally {
       setLocating(false);
     }
-  }, [attemptClaim, locating, setLastFix]);
+  }, [locating, resolveCandidates, setLastFix]);
+
+  const handleConfirmClaim = useCallback(async () => {
+    if (!selectedPlayerId || claimingRef.current) return;
+    claimingRef.current = true;
+    setClaiming(true);
+    setClaimMessage(null);
+    try {
+      let fix = useAppStore.getState().lastFix;
+      const maxAgeMs = claimPolicy.maxAgeSeconds * 1000;
+      if (!fix || Date.now() - fix.capturedAt > Math.max(0, maxAgeMs - 2_000)) {
+        fix = await requestCurrentFix({ timeoutMs: 12_000, maximumAgeMs: 0 });
+        setLastFix(fix);
+        const refreshed = await resolveCandidates(fix, selectedPlayerId);
+        if (!refreshed) return;
+        if (!refreshed.some((candidate) => candidate.id === selectedPlayerId)) {
+          setClaimMessage('定位已更新，当前位置不再包含所选身份，请重新选择。');
+          return;
+        }
+      }
+      const result = await api.claim(
+        gameId,
+        {
+          location: locationPayload(fix),
+          playerId: selectedPlayerId,
+        },
+        newIdempotencyKey('claim'),
+      );
+      applyBindingSuccess(result.player, result.stateVersion);
+      invalidateAfterBinding();
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'CLAIM_UNAVAILABLE') {
+        setCandidates(null);
+        setSelectedPlayerId(null);
+        setClaimMessage('该身份当前无法认领，可能已被他人抢先认领或定位已过期。请重新定位后再试。');
+      } else if (error instanceof ApiError && error.code === 'DEVICE_REVOKED') {
+        // Handled globally by the session controller.
+      } else {
+        setClaimMessage(describeError(error));
+      }
+    } finally {
+      claimingRef.current = false;
+      setClaiming(false);
+    }
+  }, [
+    claimPolicy.maxAgeSeconds,
+    gameId,
+    invalidateAfterBinding,
+    resolveCandidates,
+    selectedPlayerId,
+    setLastFix,
+  ]);
 
   const handleRedeem = useCallback(
     async (event: FormEvent) => {
@@ -160,6 +209,13 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
   );
 
   const busy = claiming || locating || redeeming;
+  const hasCandidates = Boolean(candidates && candidates.length > 0);
+  const selectedPlayer = candidates?.find((candidate) => candidate.id === selectedPlayerId) ?? null;
+  const locateLabel = locating
+    ? '正在定位并识别身份…'
+    : hasCandidates || candidates
+      ? '重新定位'
+      : '使用当前位置查找身份';
 
   return (
     <main className="themed-screen onboarding-screen">
@@ -186,11 +242,11 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
         <section className="onboarding-card" aria-labelledby="claim-card-title">
           <div className="card-head">
             <span className="card-step">01</span>
-            <h2 id="claim-card-title">GPS 认领</h2>
+            <h2 id="claim-card-title">GPS 认领身份</h2>
           </div>
           <p>
-            如果你已到达分配给某位{theme.terms.player}的指定地点，取一次新鲜的高精度定位即可认领。
-            每个地点只能被认领一次；之后这台设备离开原地也仍属于该{theme.terms.player}。
+            取一次新鲜定位，我们会先根据你所在的位置告诉你可认领的{theme.terms.player}身份。
+            如果同时命中多个身份，由你选择认领其中一个；每个身份只能被认领一次。
           </p>
           <p className="card-hint">
             精度要求 ≤ {claimPolicy.maxAccuracyMeters} 米，定位需在 {claimPolicy.maxAgeSeconds} 秒内取得。
@@ -200,22 +256,85 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
               {claimMessage}
             </p>
           )}
+
+          {candidates && candidates.length > 0 && (
+            <div className="claim-identity-panel">
+              <div className="claim-identity-head">
+                <span className="claim-identity-kicker">你的身份</span>
+                <strong>
+                  {candidates.length === 1
+                    ? `当前位置对应「${candidates[0]!.name}」`
+                    : `当前位置命中 ${candidates.length} 个身份`}
+                </strong>
+              </div>
+              {candidates.length > 1 && (
+                <p className="claim-identity-hint">
+                  多位{theme.terms.player}就在附近，请选择你要认领的身份：
+                </p>
+              )}
+              <div className="claim-candidate-list" role="radiogroup" aria-label="可认领身份">
+                {candidates.map((candidate) => {
+                  const checked = candidate.id === selectedPlayerId;
+                  return (
+                    <button
+                      key={candidate.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={checked}
+                      className={`claim-candidate ${checked ? 'is-selected' : ''}`}
+                      disabled={busy}
+                      onClick={() => {
+                        setSelectedPlayerId(candidate.id);
+                        setClaimMessage(null);
+                      }}
+                    >
+                      <span className="claim-candidate-radio" aria-hidden="true" />
+                      <span className="claim-candidate-copy">
+                        <span className="claim-candidate-name">
+                          {candidate.name}
+                          {candidate.rankTitle && (
+                            <span className="claim-candidate-rank"> · {candidate.rankTitle}</span>
+                          )}
+                        </span>
+                        {candidate.description && (
+                          <span className="claim-candidate-desc">{candidate.description}</span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-block"
+                disabled={busy || !selectedPlayer}
+                onClick={() => void handleConfirmClaim()}
+              >
+                {claiming ? (
+                  <>
+                    <Spinner small /> 正在认领身份…
+                  </>
+                ) : selectedPlayer ? (
+                  `认领「${selectedPlayer.name}」`
+                ) : (
+                  '请先选择一个身份'
+                )}
+              </button>
+            </div>
+          )}
+
           <button
             type="button"
-            className="btn btn-primary btn-block"
+            className={`btn btn-block ${hasCandidates ? 'btn-secondary' : 'btn-primary'}`}
             disabled={busy}
             onClick={() => void handleLocateClaim()}
           >
             {locating ? (
               <>
-                <Spinner small /> 正在获取当前位置…
-              </>
-            ) : claiming ? (
-              <>
-                <Spinner small /> 正在尝试认领…
+                <Spinner small /> {locateLabel}
               </>
             ) : (
-              '使用当前位置认领'
+              locateLabel
             )}
           </button>
         </section>

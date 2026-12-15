@@ -5,7 +5,7 @@
   "config": {
     "startAt": "190-01-01",
     "turnStep": { "amount": 3, "unit": "months" },
-    "claimMaxAccuracyMeters": 50,
+    "claimMaxAccuracyMeters": 1000,
     "claimMaxAgeSeconds": 30
   },
   "currentState": {

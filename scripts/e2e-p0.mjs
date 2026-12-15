@@ -65,6 +65,8 @@ try {
   // Primary browser --------------------------------------------------------
   const A = await newMobileContext('A');
   await A.page.goto(gameUrl, { waitUntil: 'domcontentloaded' });
+  await A.page.locator('.claim-candidate').first().waitFor({ timeout: 15000 });
+  await A.page.getByRole('button', { name: '认领「曹操」' }).click();
   await A.page.waitForSelector('.bottom-drawer', { timeout: 15000 });
   await A.page.waitForSelector('.maplibregl-canvas', { timeout: 15000 });
   await A.page.getByText('初平元年 · 春').first().waitFor({ timeout: 10000 });
@@ -115,7 +117,7 @@ try {
   // Second browser: fresh IndexedDB, same location -> claim must fail, then redeem code
   const B = await newMobileContext('B');
   await B.page.goto(gameUrl, { waitUntil: 'domcontentloaded' });
-  await B.page.getByText('当前无法通过 GPS 认领').waitFor({ timeout: 15000 });
+  await B.page.getByText('当前位置没有命中任何可认领的').waitFor({ timeout: 15000 });
   console.log('B: claim correctly unavailable for consumed fence');
   await shot(B.page, '05-second-browser-claim-failed.png');
 

@@ -63,7 +63,7 @@ pnpm --filter @geo/api cli -- init-game ..\..\examples\init-game.example.json
 pnpm --filter @geo/api cli -- list-games
 ```
 
-`examples/init-game.example.json` 展示完整格式：玩家席位（`unclaimed` 必须有围栏，支持 `circle` 或 `polygon` GeoJSON；不同未认领席位的围栏不允许重叠或接触）、城池、单位、物品、初始属性与 `currentState`。种子中的属性字典按键校验：缺省键取主题默认值，未知键、越界、小数、非有限数字一律拒绝（不静默截断）。
+`examples/init-game.example.json` 展示完整格式：玩家席位（`unclaimed` 必须有围栏，支持 `circle` 或 `polygon` GeoJSON；允许不同未认领席位的围栏重叠，方便同地好友在认领页选择身份）、城池、单位、物品、初始属性与 `currentState`。种子中的属性字典按键校验：缺省键取主题默认值，未知键、越界、小数、非有限数字一律拒绝（不静默截断）。
 
 ## 常用命令
 
@@ -111,7 +111,8 @@ pnpm --filter @geo/api cli -- list-games
 | `POST /devices` | 无 | 注册未绑定浏览器设备（绑定到 `gameId`），返回只显示一次的随机凭证；服务端只存 SHA-256 |
 | `POST /sessions` | 无 | 设备凭证换短期会话令牌与当前绑定玩家（未绑定为 `null`） |
 | `GET /games/{gameId}/public` | 无 | 公开游戏信息、主题表现子集清单与认领精度/新鲜度策略 |
-| `POST /games/{gameId}/claim` | 设备会话 | 原子围栏认领；已绑定设备幂等返回本人且不读取围栏；失败统一 `409 CLAIM_UNAVAILABLE`；支持 `Idempotency-Key` |
+| `POST /games/{gameId}/claim/candidates` | 设备会话 | 用一次新鲜高精度定位查询命中的未认领玩家身份列表（不消耗围栏、不返回围栏几何）；命中多个时供认领页选择 |
+| `POST /games/{gameId}/claim` | 设备会话 | 原子围栏认领；可带 `playerId` 指定命中多个身份时认领哪一个；已绑定设备幂等返回本人且不读取围栏；失败统一 `409 CLAIM_UNAVAILABLE`；支持 `Idempotency-Key` |
 | `GET /games/{gameId}/state` | 已绑定 | 完整快照：我、全部实体、`current_state`、history 分页（含公开指令原文与逐条裁定）、回合/确认计数、**我的草稿 `revision`/指令、`maxOrderChars`**、阶段、`deadlineAt`、`serverTime`、`stateVersion`、主题清单 |
 | `PUT /games/{gameId}/turns/{turn}/orders/me` | 已绑定 | 整体替换我的草稿指令集合；必须带 `If-Match: <revision>` 乐观锁；只允许自己的单位、每单位最多一条、非空文本且不超过 `maxOrderChars`；草稿保存不递增 `stateVersion`、不发 SSE |
 | `POST /games/{gameId}/turns/{turn}/orders/me/confirm` | 已绑定 | 原子确认当前草稿版本（`{revision}` + 必填 `Idempotency-Key`）；空集合=待命不启动时钟；首份含指令确认进入 `COLLECTING` 并设置 `deadlineAt`；全员确认或到截止时间立即封存输入快照进入 `RESOLVING` |
@@ -126,7 +127,7 @@ pnpm --filter @geo/api cli -- list-games
 
 ### 关键行为
 
-- **认领**：事务内先锁游戏行，再校验定位精度（≤ `claimMaxAccuracyMeters`，默认 50 m）、新鲜度（`capturedAt` 不早于 30 s 且不超前 5 s），锁定未消耗围栏并按多边形包含判定（边界算命中）。玩家 `unclaimed → active`、消耗围栏、建立唯一设备绑定、`stateVersion + 1` 在同一事务提交。并发/重复访问同一围栏只有一个成功。
+- **认领**：事务内先锁游戏行，再校验定位精度（≤ `claimMaxAccuracyMeters`，默认 1000 m）、新鲜度（`capturedAt` 不早于 30 s 且不超前 5 s），锁定未消耗围栏并按多边形包含判定（边界算命中）。先用候选接口把命中的未认领身份展示在认领页；仅命中一个时确认该身份，命中多个时用户通过 `playerId` 选择其中之一。玩家 `unclaimed → active`、消耗围栏、建立唯一设备绑定、`stateVersion + 1` 在同一事务提交。并发/重复访问同一围栏只有一个成功。
 - **离开围栏**：绑定一旦建立只按设备识别，不再读取围栏或位置。
 - **配对**：新设备注册自身未绑定身份后兑换配对码；签发设备被撤销后其未使用配对码立即失效；同一设备已绑定其他玩家返回 `DEVICE_ALREADY_BOUND`，已绑定同一玩家时幂等成功且不重复绑定。
 - **撤销**：更新设备与绑定 `revokedAt`，`stateVersion + 1`，先广播 `device.revoked` 再关闭被撤销设备的 SSE 连接；其后续 HTTP 请求与重新换会话均返回 `401 DEVICE_REVOKED`。
@@ -157,7 +158,7 @@ pnpm --filter @geo/api cli -- list-games
 
 - **定位门禁**：检查安全上下文（HTTPS 或 localhost）与 Geolocation 权限；拒绝时展示逐步授权引导与重试，**不使用 IP 粗定位降级**，未授权前不渲染地图/游戏内容；已绑定设备权限已授权但室内无 fix 仍可进入（Chromium 通过 Permissions API 判定；Safari 无该 API 时在显式尝试后提供“已授权但无信号，直接进入”）。
 - **设备身份**：设备凭证存 IndexedDB；会话令牌只在内存（Zustand，不持久化）。普通 HTTP 401 自动用设备凭证换新会话并重试一次；`DEVICE_REVOKED` 或收到针对本设备的 `device.revoked` 事件时立即清空会话、删除已撤销凭证、注册新的未绑定设备并退回认领/配对页。
-- **认领 / 配对页**：门禁通过后自动用已有的新鲜高精度定位尝试一次认领；否则按钮获取一次新定位。精度/新鲜度本地预检，服务端失败只展示统一文案；配对码输入自动格式化并在服务端做同形字符归一化（O→0、I/L→1）。
+- **认领 / 配对页**：门禁通过后自动用已有的新鲜高精度定位查询命中的可认领身份；否则按钮获取一次新定位。页面先展示“你的身份”；同时命中多个身份时显示身份列表供玩家选择并确认认领。精度/新鲜度本地预检，失败只展示统一文案；配对码输入自动格式化并在服务端做同形字符归一化（O→0、I/L→1）。
 - **全屏地图壳**：MapLibre GL JS 占满 `100dvh`；`dragRotate`/旋转手势关闭；支持单指拖动、双指缩放；底图样式 URL 来自主题清单，底图加载失败时保留主题化 CSS 地图纹理与全部覆盖层。城池/部队用 44×44 可点击 DOM Marker 绘制（都城徽标、势力色、我方高亮、选中高亮；驻城部队呈扇形排布避免遮挡城池；野外单位按经纬度落点）。顶部显示游戏内时间/回合/阶段、连接状态与当前玩家，提供“回到我的位置”（请求新定位，失败时可回退上次定位）与“设备”入口。所有动态文本均以文本节点渲染，不使用 `innerHTML`。
 - **底部抽屉**：可拖动/点击把手的三个停靠位（收起/半开/全开）；未选中实体时提供「世界 / 指令 / 战报」三个页签。
   - 「世界」展示我的玩家卡、`current_state` 叙事/关键事实/未决之事（标注截至回合）、城池目录；点击城池/部队/物品展示主题化属性、归属、驻扎/携带关系与跳转；自己的部队出现“下达指令”，点击后跳到指令页签并聚焦该单位。地图空白处轻点收起抽屉并取消选中。遵守 `safe-area-inset-*`。

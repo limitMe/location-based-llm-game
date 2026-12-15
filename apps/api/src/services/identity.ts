@@ -160,12 +160,65 @@ export async function createSession(
 // Geofence claim (runs inside a game-locked transaction)
 // ---------------------------------------------------------------------------
 
-export async function claimSeatInTx(
+function claimUnavailable(): WorkOutcome {
+  return {
+    status: 409,
+    body: buildProblem('CLAIM_UNAVAILABLE', {
+      detail: '当前无法通过定位认领。请到达指定地点并在开阔处重试；如果已有可信设备，请使用配对码。',
+    }),
+  };
+}
+
+function isUsableClaimLocation(game: GameRow, location: LocationSample, now: Date): boolean {
+  if (!isValidLatLng(location.lat, location.lng)) return false;
+  const capturedMs = new Date(location.capturedAt).getTime();
+  if (!Number.isFinite(capturedMs)) return false;
+  const ageMs = now.getTime() - capturedMs;
+  if (location.accuracy > game.config.claimMaxAccuracyMeters) return false;
+  if (ageMs > game.config.claimMaxAgeSeconds * 1000) return false;
+  if (ageMs < -5000) return false;
+  return true;
+}
+
+export async function findClaimCandidatesInTx(
   tx: Tx,
   game: GameRow,
   params: { deviceId: string; location?: LocationSample | null; now: Date },
 ): Promise<WorkOutcome> {
   const { deviceId, location, now } = params;
+  await requireActiveDevice(tx, deviceId, game.id);
+  const unavailable = claimUnavailable();
+  if (!location || !isUsableClaimLocation(game, location, now)) return unavailable;
+
+  const rows = await tx
+    .select({ player: players, fence: claimFences })
+    .from(claimFences)
+    .innerJoin(players, eq(players.id, claimFences.playerId))
+    .where(
+      and(
+        eq(claimFences.gameId, game.id),
+        isNull(claimFences.consumedAt),
+        eq(players.status, 'unclaimed'),
+      ),
+    )
+    .orderBy(claimFences.id);
+  return {
+    status: 200,
+    body: {
+      candidates: rows
+        .filter((row) => pointInFence(location.lat, location.lng, row.fence.geometry))
+        .map((row) => toPlayerDTO(row.player)),
+      serverTime: now.toISOString(),
+    },
+  };
+}
+
+export async function claimSeatInTx(
+  tx: Tx,
+  game: GameRow,
+  params: { deviceId: string; location?: LocationSample | null; playerId?: string; now: Date },
+): Promise<WorkOutcome> {
+  const { deviceId, location, playerId, now } = params;
   await requireActiveDevice(tx, deviceId, game.id);
 
   // Already-bound devices are recognized regardless of location or original fence.
@@ -183,22 +236,8 @@ export async function claimSeatInTx(
     };
   }
 
-  const unavailable: WorkOutcome = {
-    status: 409,
-    body: buildProblem('CLAIM_UNAVAILABLE', {
-      detail: '当前无法通过定位认领。请到达指定地点并在开阔处重试；如果已有可信设备，请使用配对码。',
-    }),
-  };
-
-  if (!location) return unavailable;
-  if (!isValidLatLng(location.lat, location.lng)) return unavailable;
-
-  const capturedMs = new Date(location.capturedAt).getTime();
-  if (!Number.isFinite(capturedMs)) return unavailable;
-  const ageMs = now.getTime() - capturedMs;
-  if (location.accuracy > game.config.claimMaxAccuracyMeters) return unavailable;
-  if (ageMs > game.config.claimMaxAgeSeconds * 1000) return unavailable;
-  if (ageMs < -5000) return unavailable;
+  const unavailable = claimUnavailable();
+  if (!location || !isUsableClaimLocation(game, location, now)) return unavailable;
 
   const fences = await tx
     .select()
@@ -207,7 +246,12 @@ export async function claimSeatInTx(
     .orderBy(claimFences.id)
     .for('update');
 
-  const fence = fences.find((candidate) => pointInFence(location.lat, location.lng, candidate.geometry));
+  const matchingFences = fences.filter((candidate) =>
+    pointInFence(location.lat, location.lng, candidate.geometry),
+  );
+  const fence = playerId
+    ? matchingFences.find((candidate) => candidate.playerId === playerId)
+    : matchingFences[0];
   if (!fence) return unavailable;
 
   // Activate the seat only if it is still unclaimed.

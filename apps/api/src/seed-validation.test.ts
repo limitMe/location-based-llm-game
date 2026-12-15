@@ -7,7 +7,7 @@ import {
   historyEntries,
   type DatabaseHandle,
 } from '@geo/db';
-import { destinationPoint, uuidv7 } from '@geo/core';
+import { uuidv7 } from '@geo/core';
 import { defaultThemeRegistry } from '@geo/themes';
 import { buildDemoSeed, seedGame } from './services/seed.js';
 import { createTestContext, registerDevice, type TestContext } from './test/helpers.js';
@@ -40,23 +40,13 @@ async function expectSeedRejected(handle: DatabaseHandle, input: unknown, patter
 }
 
 describe('P0 seeding, migrations and schema invariants', () => {
-  it('rejects overlapping fences between unclaimed seats before writing anything', async () => {
+  it('allows overlapping fences between unclaimed seats so nearby players can choose', async () => {
     const handle = await freshDb();
     const input = demoClone();
     input.players[1].fence = JSON.parse(JSON.stringify(input.players[0].fence));
-    await expectSeedRejected(handle, input, /must not overlap/);
-
-    // Touching circles also conflict: centers 110m apart with radius 55m each.
-    const base = { lat: 31.2304, lng: 121.4737 };
-    const neighbor = destinationPoint(base, 110, 0);
-    const touching = demoClone();
-    touching.players[0].fence = { type: 'circle', center: base, radiusMeters: 55 };
-    touching.players[1].fence = {
-      type: 'circle',
-      center: { lat: neighbor.lat, lng: neighbor.lng },
-      radiusMeters: 55,
-    };
-    await expectSeedRejected(handle, touching, /must not overlap/);
+    const result = await seedGame(handle.db, defaultThemeRegistry, input);
+    expect(result.fenceIds).toHaveLength(3);
+    expect(await countGames(handle)).toBe(1);
   });
 
   it('supports polygon fences and validates required fences per seat status', async () => {
@@ -169,6 +159,7 @@ describe('P0 seeding, migrations and schema invariants', () => {
       '0000_init.sql',
       '0001_history_immutable.sql',
       '0002_p1_turn_engine.sql',
+      '0003_relax_claim_accuracy.sql',
     ]);
 
     const input = demoClone();

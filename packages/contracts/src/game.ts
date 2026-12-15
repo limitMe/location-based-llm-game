@@ -47,9 +47,26 @@ export const LocationSampleSchema = z
   .openapi('LocationSample');
 export type LocationSample = z.infer<typeof LocationSampleSchema>;
 
+export const ClaimCandidatesRequestSchema = z
+  .object({
+    location: LocationSampleSchema,
+  })
+  .strict()
+  .openapi('ClaimCandidatesRequest');
+export type ClaimCandidatesRequest = z.infer<typeof ClaimCandidatesRequestSchema>;
+
+export const ClaimCandidatesResponseSchema = z
+  .object({
+    candidates: z.array(PlayerDTOSchema),
+    serverTime: IsoDateTimeSchema,
+  })
+  .openapi('ClaimCandidatesResponse');
+export type ClaimCandidatesResponse = z.infer<typeof ClaimCandidatesResponseSchema>;
+
 export const ClaimRequestSchema = z
   .object({
-    location: LocationSampleSchema.nullable().optional(),
+    location: z.union([LocationSampleSchema, z.null()]).optional(),
+    playerId: UuidSchema.optional(),
   })
   .openapi('ClaimRequest');
 export type ClaimRequest = z.infer<typeof ClaimRequestSchema>;

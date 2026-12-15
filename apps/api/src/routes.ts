@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
+  ClaimCandidatesRequestSchema,
   ClaimRequestSchema,
   ConfirmOrdersRequestSchema,
   CreatePairingRequestSchema,
@@ -33,6 +34,7 @@ import type { GameEventHub, HubSubscriber } from './realtime/eventHub.js';
 import {
   claimSeatInTx,
   createSession,
+  findClaimCandidatesInTx,
   hydratePairingResponse,
   issuePairingInTx,
   redeemPairingInTx,
@@ -142,6 +144,50 @@ export function registerRoutes(app: FastifyInstance, ctx: RouteContext): void {
   // Geofence claim
   // -------------------------------------------------------------------------
   app.post(
+    '/api/v1/games/:gameId/claim/candidates',
+    { preHandler: auth.authenticate },
+    async (request, reply) => {
+      const authCtx = request.auth!;
+      const { gameId } = parseInput(GameParamsSchema, request.params);
+      limiter.consume(`claim-candidates:device:${authCtx.device.id}`, config.rateLimit.claimPerDevice);
+      limiter.consume(`claim-candidates:ip:${request.ip}`, config.rateLimit.claimPerIp);
+      const body = parseInput(ClaimCandidatesRequestSchema, request.body ?? {});
+      const now = new Date();
+      const location = body.location;
+
+      const result = await runLockedGame(
+        db,
+        {
+          lockGameId: gameId,
+          scope: `claim-candidates:${gameId}:${authCtx.device.id}`,
+          requestHash: requestHash({
+            op: 'claim-candidates',
+            gameId,
+            deviceId: authCtx.device.id,
+            location: {
+              lat: location.lat,
+              lng: location.lng,
+              accuracy: location.accuracy,
+              capturedAt: location.capturedAt,
+            },
+          }),
+          ttlSeconds: config.idempotencyTtlSeconds,
+          now,
+        },
+        (tx, game) =>
+          findClaimCandidatesInTx(tx, game, {
+            deviceId: authCtx.device.id,
+            location,
+            now,
+          }),
+      );
+
+      reply.header('Cache-Control', 'no-store');
+      return sendOutcome(reply, result);
+    },
+  );
+
+  app.post(
     '/api/v1/games/:gameId/claim',
     { preHandler: auth.authenticate },
     async (request, reply) => {
@@ -164,6 +210,7 @@ export function registerRoutes(app: FastifyInstance, ctx: RouteContext): void {
             op: 'claim',
             gameId,
             deviceId: authCtx.device.id,
+            playerId: body.playerId ?? null,
             location: location
               ? {
                   lat: location.lat,
@@ -180,6 +227,7 @@ export function registerRoutes(app: FastifyInstance, ctx: RouteContext): void {
           claimSeatInTx(tx, game, {
             deviceId: authCtx.device.id,
             location,
+            ...(body.playerId ? { playerId: body.playerId } : {}),
             now,
           }),
       );

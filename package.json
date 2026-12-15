@@ -14,8 +14,8 @@
     "dev:api": "pnpm --filter @geo/api dev",
     "dev:worker": "pnpm --filter @geo/worker dev",
     "dev:web": "pnpm --filter @geo/web dev",
-    "db:migrate": "pnpm --filter @geo/api cli -- migrate",
-    "db:seed-demo": "pnpm --filter @geo/api cli -- seed-demo",
+    "db:migrate": "pnpm --filter @geo/api cli migrate",
+    "db:seed-demo": "pnpm --filter @geo/api cli seed-demo",
     "e2e:p0": "node scripts/e2e-p0.mjs"
   },
   "devDependencies": {

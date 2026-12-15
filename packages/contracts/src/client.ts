@@ -10,6 +10,8 @@ import type {
   RevokeDeviceResponse,
 } from './auth.js';
 import type {
+  ClaimCandidatesRequest,
+  ClaimCandidatesResponse,
   ClaimRequest,
   ClaimResponse,
   ConfirmOrdersRequest,
@@ -164,6 +166,15 @@ export class GameApi {
     return this.run(() =>
       this.client.GET('/api/v1/games/{gameId}/public', {
         params: { path: { gameId } },
+      }),
+    );
+  }
+
+  getClaimCandidates(gameId: string, body: ClaimCandidatesRequest): Promise<ClaimCandidatesResponse> {
+    return this.run(() =>
+      this.client.POST('/api/v1/games/{gameId}/claim/candidates', {
+        params: { path: { gameId } },
+        body,
       }),
     );
   }

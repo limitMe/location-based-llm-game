@@ -192,6 +192,7 @@ export async function claim(
   token: string,
   location: { lat: number; lng: number; accuracy: number; capturedAt: string } | null,
   idempotencyKey?: string,
+  playerId?: string,
 ): Promise<{ statusCode: number; body: Record<string, unknown>; headers: Record<string, unknown> }> {
   const headers: Record<string, string> = { authorization: `Bearer ${token}` };
   if (idempotencyKey) headers['idempotency-key'] = idempotencyKey;
@@ -199,6 +200,25 @@ export async function claim(
     method: 'POST',
     url: `/api/v1/games/${gameId}/claim`,
     headers,
+    payload: { location, ...(playerId ? { playerId } : {}) },
+  });
+  return {
+    statusCode: res.statusCode,
+    body: res.json() as Record<string, unknown>,
+    headers: res.headers as Record<string, unknown>,
+  };
+}
+
+export async function claimCandidates(
+  app: FastifyInstance,
+  gameId: string,
+  token: string,
+  location: { lat: number; lng: number; accuracy: number; capturedAt: string } | null,
+): Promise<{ statusCode: number; body: Record<string, unknown>; headers: Record<string, unknown> }> {
+  const res = await app.inject({
+    method: 'POST',
+    url: `/api/v1/games/${gameId}/claim/candidates`,
+    headers: { authorization: `Bearer ${token}` },
     payload: { location },
   });
   return {
