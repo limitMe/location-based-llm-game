@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="102" height="51" viewBox="0 0 102 51" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a4044"/>
+      <stop offset="0.5" stop-color="#262b2e"/>
+      <stop offset="1" stop-color="#191d1f"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#56646d"/>
+      <stop offset="0.42" stop-color="#46535c"/>
+      <stop offset="1" stop-color="#36424a"/>
+    </linearGradient>
+    <pattern id="hazard" width="11.3137" height="11.3137" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="11.3137" height="11.3137" fill="#24282b"/>
+      <rect width="5.657" height="11.3137" fill="#b48b40"/>
+    </pattern>
+    <radialGradient id="bolt" cx="0.38" cy="0.32" r="0.72">
+      <stop offset="0" stop-color="#b2b7b8"/>
+      <stop offset="0.55" stop-color="#7c8385"/>
+      <stop offset="1" stop-color="#484e50"/>
+    </radialGradient>
+    <clipPath id="plate">
+      <path d="M9 2H93L100 9V42L93 49H9L2 42V9Z"/>
+    </clipPath>
+  </defs>
+  <path d="M9 2H93L100 9V42L93 49H9L2 42V9Z" fill="#141819" stroke="#07090a" stroke-width="1.5" stroke-linejoin="round"/>
+  <g clip-path="url(#plate)">
+    <rect x="2" y="2" width="98" height="47" fill="url(#frame)"/>
+    <rect x="0" y="0" width="102" height="12" fill="url(#hazard)"/>
+    <rect x="0" y="39" width="102" height="12" fill="url(#hazard)"/>
+    <rect x="0" y="11" width="8" height="30" fill="#262b2e"/>
+    <rect x="94" y="11" width="8" height="30" fill="#262b2e"/>
+    <rect x="2" y="12" width="4" height="28" fill="#3b4246" opacity="0.6"/>
+    <rect x="96" y="12" width="4" height="28" fill="#1d2225" opacity="0.7"/>
+  </g>
+  <path d="M11 10.5H91L93.5 13V38.5L91 41H11L8.5 38.5V13Z" fill="url(#face)" stroke="#11171b" stroke-width="1.4"/>
+  <path d="M12.5 13H89.5" fill="none" stroke="#8b9aa3" stroke-opacity="0.4" stroke-width="0.9"/>
+  <path d="M10 38.5H91.5" fill="none" stroke="#131a1f" stroke-opacity="0.6" stroke-width="1"/>
+  <path d="M12 32c5-2 8-1 12 1M76 14c4 2 7 4 11 9-5-1-9-4-11-9Z" fill="#6b4d38" fill-opacity="0.3"/>
+  <path d="M29 22l5-3 3 1.5M55 30l5-2 3 1M68 20l4 2" fill="none" stroke="#8e9ca5" stroke-opacity="0.3" stroke-width="0.9" stroke-linecap="round"/>
+  <g>
+    <circle cx="12.5" cy="12.5" r="3" fill="#333b3f" stroke="#0a0d0f" stroke-width="0.9"/>
+    <circle cx="12.5" cy="12.5" r="2" fill="url(#bolt)"/>
+    <circle cx="12.5" cy="12.5" r="0.75" fill="#282f32"/>
+    <circle cx="89.5" cy="12.5" r="3" fill="#333b3f" stroke="#0a0d0f" stroke-width="0.9"/>
+    <circle cx="89.5" cy="12.5" r="2" fill="url(#bolt)"/>
+    <circle cx="89.5" cy="12.5" r="0.75" fill="#282f32"/>
+    <circle cx="12.5" cy="38.5" r="3" fill="#333b3f" stroke="#0a0d0f" stroke-width="0.9"/>
+    <circle cx="12.5" cy="38.5" r="2" fill="url(#bolt)"/>
+    <circle cx="12.5" cy="38.5" r="0.75" fill="#282f32"/>
+    <circle cx="89.5" cy="38.5" r="3" fill="#333b3f" stroke="#0a0d0f" stroke-width="0.9"/>
+    <circle cx="89.5" cy="38.5" r="2" fill="url(#bolt)"/>
+    <circle cx="89.5" cy="38.5" r="0.75" fill="#282f32"/>
+  </g>
+</svg>

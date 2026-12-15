@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="46" viewBox="0 0 108 46" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d3b177"/>
+      <stop offset="0.48" stop-color="#ad8350"/>
+      <stop offset="1" stop-color="#7f5934"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#704323"/>
+      <stop offset="0.4" stop-color="#5e3419"/>
+      <stop offset="1" stop-color="#482611"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M20 3H88L102 9L106 23L102 37L88 43H20L6 37L2 23L6 9Z" fill="url(#gold)" stroke="#2f1b0c" stroke-width="1.7" stroke-linejoin="round"/>
+  <path d="M22 6.5H86L97 11.5L100.5 23L97 34.5L86 39.5H22L11 34.5L7.5 23L11 11.5Z" fill="none" stroke="#f4d9ab" stroke-opacity="0.34" stroke-width="1"/>
+  <rect x="21" y="7" width="66" height="32" rx="5" fill="url(#panel)" stroke="#381f0f" stroke-width="1.6"/>
+  <path d="M27 12.5c9-1.2 19-1.2 27 0s18 1.2 27 0M27 33.5c9 1.2 19 1.2 27 0s18-1.2 27 0" fill="none" stroke="#3a1e0e" stroke-opacity="0.48" stroke-width="1"/>
+  <path d="M38 23c7-1 15-1 22 0" fill="none" stroke="#b37f4d" stroke-opacity="0.32" stroke-width="0.9"/>
+
+  <!-- Carved scrolls (left) -->
+  <g fill="none" stroke="#d8b47c" stroke-width="2.4" stroke-linecap="round">
+    <path d="M26 10.2C20 10.2 15.5 12.2 15.5 16C15.5 19.6 19 21.3 21.9 19.7C24.3 18.4 23.7 15 20.9 15.3"/>
+    <path d="M26 35.8C20 35.8 15.5 33.8 15.5 30C15.5 26.4 19 24.7 21.9 26.3C24.3 27.6 23.7 31 20.9 30.7"/>
+  </g>
+  <!-- Carved scrolls (right) -->
+  <g transform="translate(108 0) scale(-1 1)" fill="none" stroke="#d8b47c" stroke-width="2.4" stroke-linecap="round">
+    <path d="M26 10.2C20 10.2 15.5 12.2 15.5 16C15.5 19.6 19 21.3 21.9 19.7C24.3 18.4 23.7 15 20.9 15.3"/>
+    <path d="M26 35.8C20 35.8 15.5 33.8 15.5 30C15.5 26.4 19 24.7 21.9 26.3C24.3 27.6 23.7 31 20.9 30.7"/>
+  </g>
+
+  <!-- End studs -->
+  <g>
+    <path d="M8.5 17.5L14 23L8.5 28.5L3 23Z" fill="#c49c63" stroke="#3b230f" stroke-width="1"/>
+    <circle cx="8.5" cy="23" r="1.4" fill="#6a4523"/>
+    <path d="M99.5 17.5L105 23L99.5 28.5L94 23Z" fill="#c49c63" stroke="#3b230f" stroke-width="1"/>
+    <circle cx="99.5" cy="23" r="1.4" fill="#6a4523"/>
+  </g>
+</svg>

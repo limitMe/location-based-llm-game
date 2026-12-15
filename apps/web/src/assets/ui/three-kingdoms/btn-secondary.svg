@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="114" height="66" viewBox="0 0 114 66" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8b77f"/>
+      <stop offset="0.45" stop-color="#b48954"/>
+      <stop offset="1" stop-color="#87603a"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7e4b27"/>
+      <stop offset="0.35" stop-color="#6a3b1c"/>
+      <stop offset="1" stop-color="#4d2813"/>
+    </linearGradient>
+    <linearGradient id="tassel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8f3527"/>
+      <stop offset="0.5" stop-color="#b4563c"/>
+      <stop offset="1" stop-color="#73271c"/>
+    </linearGradient>
+    <linearGradient id="bead" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9bc07a"/>
+      <stop offset="0.55" stop-color="#638c4d"/>
+      <stop offset="1" stop-color="#355128"/>
+    </linearGradient>
+  </defs>
+
+  <g>
+    <path d="M18 4H96L106 11Q109 13 109 17V33Q109 37 106 39L96 46H18L8 39Q5 37 5 33V17Q5 13 8 11Z" fill="url(#gold)" stroke="#33200f" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M20 7.5H94L102 13V37L94 42.5H20L12 37V13Z" fill="none" stroke="#f2d7a8" stroke-opacity="0.36" stroke-width="1"/>
+    <rect x="22" y="8.5" width="70" height="33" rx="5" fill="url(#panel)" stroke="#3a2010" stroke-width="1.6"/>
+    <path d="M28 13.5c8-1.3 17-1.3 25 0s17 1.3 26 0M28 36.5c8 1.3 17 1.3 25 0s17-1.3 26 0" fill="none" stroke="#3c1f0f" stroke-opacity="0.5" stroke-width="1"/>
+    <path d="M40 24c6-1.2 13-1.2 19 0" fill="none" stroke="#b7824e" stroke-opacity="0.35" stroke-width="0.9"/>
+
+    <!-- Left carved scroll -->
+    <g fill="none" stroke="#d6b27a" stroke-width="2.3" stroke-linecap="round">
+      <path d="M27 11.5C21 11.5 16 13.5 16 17.5C16 21 19.5 22.8 22.5 21.2C24.8 20 24.2 16.6 21.4 16.8"/>
+      <path d="M27 38.5C21 38.5 16 36.5 16 32.5C16 29 19.5 27.2 22.5 28.8C24.8 30 24.2 33.4 21.4 33.2"/>
+      <path d="M12 18.5C10 20.8 10 25.2 12 27.5" stroke-width="1.8"/>
+    </g>
+    <circle cx="15" cy="23" r="2.2" fill="#8a5d34" stroke="#33200f" stroke-width="0.9"/>
+    <path d="M14 22.2a1.3 1.3 0 0 1 1.5 0" fill="none" stroke="#e3c28f" stroke-width="0.7"/>
+
+    <!-- Right carved scroll (mirrored) -->
+    <g transform="translate(114 0) scale(-1 1)" fill="none" stroke="#d6b27a" stroke-width="2.3" stroke-linecap="round">
+      <path d="M27 11.5C21 11.5 16 13.5 16 17.5C16 21 19.5 22.8 22.5 21.2C24.8 20 24.2 16.6 21.4 16.8"/>
+      <path d="M27 38.5C21 38.5 16 36.5 16 32.5C16 29 19.5 27.2 22.5 28.8C24.8 30 24.2 33.4 21.4 33.2"/>
+      <path d="M12 18.5C10 20.8 10 25.2 12 27.5" stroke-width="1.8"/>
+    </g>
+    <g transform="translate(114 0) scale(-1 1)">
+      <circle cx="15" cy="23" r="2.2" fill="#8a5d34" stroke="#33200f" stroke-width="0.9"/>
+      <path d="M14 22.2a1.3 1.3 0 0 1 1.5 0" fill="none" stroke="#e3c28f" stroke-width="0.7"/>
+    </g>
+
+    <!-- Tassels -->
+    <g>
+      <path d="M10.5 12V39" stroke="#8d2f22" stroke-width="2"/>
+      <path d="M8.5 13.5l4 2.4M12.5 13.5l-4 2.4" stroke="#6f2118" stroke-width="1.1" stroke-linecap="round"/>
+      <circle cx="10.5" cy="41" r="3.1" fill="url(#bead)" stroke="#2d4421" stroke-width="0.9"/>
+      <path d="M8.8 40.2a2 2 0 0 1 1.8-1" fill="none" stroke="#d3e8b8" stroke-opacity="0.6" stroke-width="0.7"/>
+      <path d="M10.5 44.5C7 48.5 4.6 55.5 3.5 63.5C6.6 61.4 9.8 61.2 13.2 63.2C12.2 55.5 12.8 48.5 10.5 44.5Z" fill="url(#tassel)" stroke="#4b1710" stroke-width="1"/>
+      <path d="M10.4 45.5C9 51.5 7.6 57.5 6.4 62.3M10.5 45.5V62.6M10.7 45.5C11.4 51.5 11.9 57.2 12.0 62.2" fill="none" stroke="#5e1c14" stroke-opacity="0.6" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(114 0) scale(-1 1)">
+      <path d="M10.5 12V39" stroke="#8d2f22" stroke-width="2"/>
+      <path d="M8.5 13.5l4 2.4M12.5 13.5l-4 2.4" stroke="#6f2118" stroke-width="1.1" stroke-linecap="round"/>
+      <circle cx="10.5" cy="41" r="3.1" fill="url(#bead)" stroke="#2d4421" stroke-width="0.9"/>
+      <path d="M8.8 40.2a2 2 0 0 1 1.8-1" fill="none" stroke="#d3e8b8" stroke-opacity="0.6" stroke-width="0.7"/>
+      <path d="M10.5 44.5C7 48.5 4.6 55.5 3.5 63.5C6.6 61.4 9.8 61.2 13.2 63.2C12.2 55.5 12.8 48.5 10.5 44.5Z" fill="url(#tassel)" stroke="#4b1710" stroke-width="1"/>
+      <path d="M10.4 45.5C9 51.5 7.6 57.5 6.4 62.3M10.5 45.5V62.6M10.7 45.5C11.4 51.5 11.9 57.2 12.0 62.2" fill="none" stroke="#5e1c14" stroke-opacity="0.6" stroke-width="0.8"/>
+    </g>
+  </g>
+</svg>

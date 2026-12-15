@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="102" height="52" viewBox="0 0 102 52" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b97e47"/>
+      <stop offset="0.16" stop-color="#a56a38"/>
+      <stop offset="0.55" stop-color="#8f5730"/>
+      <stop offset="0.86" stop-color="#7a4626"/>
+      <stop offset="1" stop-color="#5c331b"/>
+    </linearGradient>
+    <linearGradient id="roll" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#573116"/>
+      <stop offset="0.26" stop-color="#b97d45"/>
+      <stop offset="0.5" stop-color="#d39c5f"/>
+      <stop offset="0.74" stop-color="#a26736"/>
+      <stop offset="1" stop-color="#543016"/>
+    </linearGradient>
+    <linearGradient id="knob" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d19b5f"/>
+      <stop offset="0.5" stop-color="#9c6132"/>
+      <stop offset="1" stop-color="#5d3418"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="9" width="74" height="34" rx="4" fill="url(#wood)" stroke="#3d2412" stroke-width="1.6"/>
+  <rect x="17.5" y="12" width="67" height="28" rx="2.5" fill="none" stroke="#e4b77a" stroke-opacity="0.26" stroke-width="1"/>
+  <path d="M21 17.5c9-2 20-1 31 0s19 1 28-1.2M21 34.5c10 1 21 0 30-1s18-1 28 1" fill="none" stroke="#5a3218" stroke-opacity="0.42" stroke-width="1"/>
+  <path d="M36 24.5c7-1.4 16-1.4 24 0M42 28.5c5-0.7 9-0.7 14 0" fill="none" stroke="#cb945a" stroke-opacity="0.34" stroke-width="0.9"/>
+  <g>
+    <rect x="4" y="5" width="15" height="42" rx="6" fill="url(#roll)" stroke="#3a2110" stroke-width="1.6"/>
+    <rect x="7.5" y="2.8" width="8" height="6" rx="3" fill="url(#knob)" stroke="#3a2110" stroke-width="1.2"/>
+    <rect x="7.5" y="43.2" width="8" height="6" rx="3" fill="url(#knob)" stroke="#3a2110" stroke-width="1.2"/>
+    <path d="M8 9v34M14 8v36" stroke="#4a2913" stroke-opacity="0.5" stroke-width="1"/>
+    <path d="M10.5 8v36" stroke="#f0c58c" stroke-opacity="0.38" stroke-width="1"/>
+  </g>
+  <g transform="translate(102 0) scale(-1 1)">
+    <rect x="4" y="5" width="15" height="42" rx="6" fill="url(#roll)" stroke="#3a2110" stroke-width="1.6"/>
+    <rect x="7.5" y="2.8" width="8" height="6" rx="3" fill="url(#knob)" stroke="#3a2110" stroke-width="1.2"/>
+    <rect x="7.5" y="43.2" width="8" height="6" rx="3" fill="url(#knob)" stroke="#3a2110" stroke-width="1.2"/>
+    <path d="M8 9v34M14 8v36" stroke="#4a2913" stroke-opacity="0.5" stroke-width="1"/>
+    <path d="M10.5 8v36" stroke="#f0c58c" stroke-opacity="0.38" stroke-width="1"/>
+  </g>
+</svg>

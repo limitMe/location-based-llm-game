@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="103" height="51" viewBox="0 0 103 51" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3e5061"/>
+      <stop offset="0.45" stop-color="#263544"/>
+      <stop offset="1" stop-color="#17212b"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2e4051"/>
+      <stop offset="0.45" stop-color="#263745"/>
+      <stop offset="1" stop-color="#1c2a36"/>
+    </linearGradient>
+    <radialGradient id="bolt" cx="0.38" cy="0.32" r="0.72">
+      <stop offset="0" stop-color="#aab7c1"/>
+      <stop offset="0.55" stop-color="#6d7c88"/>
+      <stop offset="1" stop-color="#3c4954"/>
+    </radialGradient>
+  </defs>
+  <path d="M9 2H94L101 9V42L94 49H9L2 42V9Z" fill="#111922" stroke="#070b0f" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M10.5 5.5H92.5L97.5 10.5V40.5L92.5 45.5H10.5L5.5 40.5V10.5Z" fill="url(#frame)" stroke="#0a1017" stroke-width="1.1"/>
+  <path d="M12 8H91L94 11V39.5L91 42.5H12L9 39.5V11Z" fill="url(#face)" stroke="#101a23" stroke-width="1.2"/>
+  <path d="M13.5 11.2H89.5L92 13.7V38.8" fill="none" stroke="#6d8294" stroke-opacity="0.42" stroke-width="0.9"/>
+  <path d="M14 39.5H89.5" fill="none" stroke="#0b1219" stroke-opacity="0.55" stroke-width="1.1"/>
+  <path d="M27 22l5-4 3 2-6 4M62 32l6-3 2 1.5-5 3M72 18l4 2.5" fill="none" stroke="#4d6274" stroke-opacity="0.32" stroke-width="0.9" stroke-linecap="round"/>
+  <g>
+    <circle cx="13.5" cy="12.5" r="3" fill="#3e4c58" stroke="#0b1117" stroke-width="0.9"/>
+    <circle cx="13.5" cy="12.5" r="2" fill="url(#bolt)"/>
+    <circle cx="13.5" cy="12.5" r="0.75" fill="#28323b"/>
+    <circle cx="89.5" cy="12.5" r="3" fill="#3e4c58" stroke="#0b1117" stroke-width="0.9"/>
+    <circle cx="89.5" cy="12.5" r="2" fill="url(#bolt)"/>
+    <circle cx="89.5" cy="12.5" r="0.75" fill="#28323b"/>
+    <circle cx="13.5" cy="38.5" r="3" fill="#3e4c58" stroke="#0b1117" stroke-width="0.9"/>
+    <circle cx="13.5" cy="38.5" r="2" fill="url(#bolt)"/>
+    <circle cx="13.5" cy="38.5" r="0.75" fill="#28323b"/>
+    <circle cx="89.5" cy="38.5" r="3" fill="#3e4c58" stroke="#0b1117" stroke-width="0.9"/>
+    <circle cx="89.5" cy="38.5" r="2" fill="url(#bolt)"/>
+    <circle cx="89.5" cy="38.5" r="0.75" fill="#28323b"/>
+  </g>
+</svg>
