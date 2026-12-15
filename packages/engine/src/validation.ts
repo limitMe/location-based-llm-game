@@ -28,7 +28,18 @@ class OpError extends Error {
 }
 
 function cloneEntity<T extends { attributes: Record<string, number> }>(entity: T): T {
-  return { ...entity, attributes: { ...entity.attributes } };
+  const clone = { ...entity, attributes: { ...entity.attributes } } as T & {
+    territory?: PlayerDTO['territory'];
+  };
+  if (clone.territory) {
+    clone.territory = {
+      type: 'Polygon',
+      coordinates: clone.territory.coordinates.map((ring) =>
+        ring.map(([lng, lat]) => [lng, lat] as [number, number]),
+      ),
+    };
+  }
+  return clone;
 }
 
 export function cloneWorkingState(snapshot: TurnInputSnapshot): WorkingState {
@@ -177,13 +188,6 @@ function applyEntityUpdate(
   }
 }
 
-function assertHolderExists(state: WorkingState, holder: { type: 'player' | 'city' | 'unit'; id: string }): void {
-  const map = holder.type === 'player' ? state.players : holder.type === 'city' ? state.cities : state.units;
-  if (!map.has(holder.id)) {
-    throw new OpError('holder.id', `holder ${holder.type} "${holder.id}" does not exist`);
-  }
-}
-
 function applyOperation(
   state: WorkingState,
   theme: ThemeDefinition,
@@ -231,21 +235,6 @@ function applyOperation(
     }
     case 'ownership.set': {
       const { kind, entity } = getEntity(state, op.entity, ['city', 'unit', 'item']);
-      if (kind === 'item') {
-        if (op.ownerPlayerId !== undefined) {
-          throw new OpError('ownerPlayerId', 'use "holder" for items');
-        }
-        if (op.holder === undefined) throw new OpError('holder', 'item ownership.set requires holder');
-        const item = entity as ItemDTO;
-        if (op.holder === null) {
-          item.holder = null;
-        } else {
-          assertHolderExists(state, op.holder);
-          item.holder = { type: op.holder.type, id: op.holder.id };
-        }
-        return;
-      }
-      if (op.holder !== undefined) throw new OpError('holder', `use "ownerPlayerId" for ${kind}`);
       if (op.ownerPlayerId === undefined) {
         throw new OpError('ownerPlayerId', `${kind} ownership.set requires ownerPlayerId (uuid or null)`);
       }
@@ -254,8 +243,10 @@ function applyOperation(
       }
       if (kind === 'city') {
         (entity as CityDTO).ownerPlayerId = op.ownerPlayerId;
-      } else {
+      } else if (kind === 'unit') {
         (entity as UnitDTO).controllerPlayerId = op.ownerPlayerId;
+      } else {
+        (entity as ItemDTO).ownerPlayerId = op.ownerPlayerId;
       }
       return;
     }
@@ -286,7 +277,11 @@ function applyOperation(
         if (!theme.manifest.unitTypes.some((entry) => entry.id === data.type)) {
           throw new OpError('data.type', `unknown unit type "${data.type}" for theme ${theme.manifest.id}`);
         }
-        if (data.rarity !== undefined || data.quantity !== undefined || data.holder !== undefined) {
+        if (
+          data.rarity !== undefined ||
+          data.quantity !== undefined ||
+          data.ownerPlayerId !== undefined
+        ) {
           throw new OpError('data', 'item-only fields cannot be used when creating a unit');
         }
         const controllerPlayerId = data.controllerPlayerId ?? null;
@@ -346,10 +341,9 @@ function applyOperation(
         ) {
           throw new OpError('data', 'unit-only fields cannot be used when creating an item');
         }
-        let holder: ItemDTO['holder'] = null;
-        if (data.holder) {
-          assertHolderExists(state, data.holder);
-          holder = { type: data.holder.type, id: data.holder.id };
+        const ownerPlayerId = data.ownerPlayerId ?? null;
+        if (ownerPlayerId !== null && !state.players.has(ownerPlayerId)) {
+          throw new OpError('data.ownerPlayerId', `player "${ownerPlayerId}" does not exist`);
         }
         let attributes: Record<string, number>;
         try {
@@ -365,7 +359,7 @@ function applyOperation(
           attributes,
           rarity: data.rarity,
           quantity: data.quantity ?? 1,
-          holder,
+          ownerPlayerId,
           createdTurn: snapshot.turnNumber,
           updatedTurn: snapshot.turnNumber,
         };
@@ -377,11 +371,6 @@ function applyOperation(
     case 'entity.remove': {
       const { kind, id } = getEntity(state, op.entity, ['unit', 'item']);
       if (kind === 'unit') {
-        for (const [itemId, item] of state.items) {
-          if (item.holder?.type === 'unit' && item.holder.id === id) {
-            throw new OpError('entity', `cannot remove unit "${id}" while it holds item "${itemId}"`);
-          }
-        }
         state.units.delete(id);
       } else {
         state.items.delete(id);
@@ -452,14 +441,8 @@ export function checkStateInvariants(
     if (!theme.manifest.rarities.some((entry) => entry.id === item.rarity)) {
       issues.push({ path: `items.${item.id}.rarity`, message: `unknown rarity "${item.rarity}"` });
     }
-    if (item.holder) {
-      if (item.holder.type === 'player' && !state.players.has(item.holder.id)) {
-        issues.push({ path: `items.${item.id}.holder`, message: 'holder player does not exist' });
-      } else if (item.holder.type === 'city' && !state.cities.has(item.holder.id)) {
-        issues.push({ path: `items.${item.id}.holder`, message: 'holder city does not exist' });
-      } else if (item.holder.type === 'unit' && !state.units.has(item.holder.id)) {
-        issues.push({ path: `items.${item.id}.holder`, message: 'holder unit does not exist' });
-      }
+    if (item.ownerPlayerId !== null && !state.players.has(item.ownerPlayerId)) {
+      issues.push({ path: `items.${item.id}.ownerPlayerId`, message: 'owner player does not exist' });
     }
   }
   return issues;

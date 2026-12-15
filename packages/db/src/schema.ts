@@ -74,6 +74,7 @@ export const players = pgTable(
     avatarAssetId: text('avatar_asset_id'),
     status: playerStatusEnum('status').notNull().default('unclaimed'),
     attributes: jsonb('attributes').$type<Record<string, number>>().notNull(),
+    territory: jsonb('territory').$type<PolygonGeometry | null>(),
     createdTurn: integer('created_turn').notNull().default(1),
     updatedTurn: integer('updated_turn').notNull().default(1),
     ...timestamps,
@@ -155,23 +156,15 @@ export const items = pgTable(
     attributes: jsonb('attributes').$type<Record<string, number>>().notNull(),
     rarity: text('rarity').notNull(),
     quantity: integer('quantity').notNull(),
-    holderType: text('holder_type').$type<'player' | 'city' | 'unit'>(),
-    holderId: uuid('holder_id'),
+    ownerPlayerId: uuid('owner_player_id').references(() => players.id, { onDelete: 'set null' }),
     createdTurn: integer('created_turn').notNull().default(1),
     updatedTurn: integer('updated_turn').notNull().default(1),
     ...timestamps,
   },
   (t) => [
     index('items_game_idx').on(t.gameId),
+    index('items_owner_idx').on(t.ownerPlayerId),
     check('items_quantity_non_negative', sql`${t.quantity} >= 0`),
-    check(
-      'items_holder_pair',
-      sql`(${t.holderType} IS NULL AND ${t.holderId} IS NULL) OR (${t.holderType} IS NOT NULL AND ${t.holderId} IS NOT NULL)`,
-    ),
-    check(
-      'items_holder_type_valid',
-      sql`${t.holderType} IS NULL OR ${t.holderType} IN ('player', 'city', 'unit')`,
-    ),
   ],
 );
 

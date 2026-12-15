@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import type { GameSnapshotResponse, UnitDTO } from '@geo/contracts';
-import { AvatarFrame, GameButton, TimeFrame, uiKitForTheme } from '../../components/ui/index.js';
+import {
+  AvatarFrame,
+  GameButton,
+  TimeFrame,
+  uiAssetsForTheme,
+  uiKitForTheme,
+} from '../../components/ui/index.js';
 import { connectionLabel, phaseLabel } from '../../lib/format.js';
 import { useAppStore } from '../../store.js';
 import { factionColor } from '../../theme.js';
 import { requestCurrentFix } from '../location/geolocation.js';
+import { buildPlayerTerritories } from './territory.js';
 
 interface MapShellProps {
   snapshot: GameSnapshotResponse;
-}
-
-function firstChar(text: string): string {
-  return Array.from(text.trim())[0] ?? '·';
 }
 
 function initialCenter(snapshot: GameSnapshotResponse): [number, number] {
@@ -41,6 +44,7 @@ export function MapShell({ snapshot }: MapShellProps) {
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const fittedRef = useRef(false);
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
+  const [styleLoaded, setStyleLoaded] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locMessage, setLocMessage] = useState<string | null>(null);
   const locMessageTimer = useRef<number | null>(null);
@@ -59,6 +63,7 @@ export function MapShell({ snapshot }: MapShellProps) {
     const container = containerRef.current;
     if (!container) return;
     fittedRef.current = false;
+    setStyleLoaded(false);
     const map = new maplibregl.Map({
       container,
       style: theme.map.styleUrl,
@@ -82,10 +87,14 @@ export function MapShell({ snapshot }: MapShellProps) {
     });
     // Style/tile failures are non-fatal: DOM markers still float above the themed backdrop.
     map.on('error', () => undefined);
+    const handleStyleLoad = () => setStyleLoaded(true);
+    map.on('style.load', handleStyleLoad);
 
     mapRef.current = map;
     setMapInstance(map);
     return () => {
+      map.off('style.load', handleStyleLoad);
+      setStyleLoaded(false);
       setMapInstance(null);
       mapRef.current = null;
       map.remove();
@@ -127,6 +136,52 @@ export function MapShell({ snapshot }: MapShellProps) {
     fittedRef.current = true;
   }, [mapInstance, snapshot.cities]);
 
+  // Per-player spheres of influence drawn as a translucent fill with a boundary polyline.
+  useEffect(() => {
+    const map = mapInstance;
+    if (!map || !styleLoaded) return;
+    const sourceId = 'player-territories';
+    const fillLayerId = 'player-territories-fill';
+    const lineLayerId = 'player-territories-line';
+    const data = buildPlayerTerritories(theme, snapshot.players);
+    const source = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
+    if (source) {
+      source.setData(data);
+      return;
+    }
+    map.addSource(sourceId, { type: 'geojson', data });
+    const beforeId = map.getStyle().layers?.find((layer) => layer.type === 'symbol')?.id;
+    map.addLayer(
+      {
+        id: fillLayerId,
+        type: 'fill',
+        source: sourceId,
+        paint: {
+          'fill-color': ['get', 'color'],
+          'fill-opacity': 0.16,
+        },
+      },
+      beforeId,
+    );
+    map.addLayer(
+      {
+        id: lineLayerId,
+        type: 'line',
+        source: sourceId,
+        layout: {
+          'line-join': 'round',
+          'line-cap': 'round',
+        },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': 2,
+          'line-opacity': 0.85,
+        },
+      },
+      beforeId,
+    );
+  }, [mapInstance, styleLoaded, theme, snapshot.cities, snapshot.players]);
+
   // DOM markers for cities and units. Rebuilt whenever the snapshot or selection changes.
   useEffect(() => {
     const map = mapInstance;
@@ -134,6 +189,7 @@ export function MapShell({ snapshot }: MapShellProps) {
     for (const marker of markersRef.current) marker.remove();
     markersRef.current = [];
 
+    const pins = uiAssetsForTheme(theme).mapPins;
     const cityPositions = new Map<string, [number, number]>();
 
     for (const city of snapshot.cities) {
@@ -153,7 +209,12 @@ export function MapShell({ snapshot }: MapShellProps) {
 
       const core = document.createElement('span');
       core.className = 'city-core';
-      core.textContent = firstChar(city.name);
+      const icon = document.createElement('img');
+      icon.className = 'map-pin-img';
+      icon.src = city.isCapital ? pins.capital : pins.city;
+      icon.alt = '';
+      icon.draggable = false;
+      core.append(icon);
       const label = document.createElement('span');
       label.className = 'city-label';
       label.textContent = city.name;
@@ -218,7 +279,15 @@ export function MapShell({ snapshot }: MapShellProps) {
 
       const glyph = document.createElement('span');
       glyph.className = 'unit-glyph';
-      glyph.textContent = firstChar(typeLabel);
+      const icon = document.createElement('img');
+      icon.className = 'map-pin-img';
+      icon.src = pins.units[unit.type] ?? pins.units.leader ?? pins.city;
+      icon.alt = '';
+      icon.draggable = false;
+      const dot = document.createElement('span');
+      dot.className = 'unit-faction-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      glyph.append(icon, dot);
       const name = document.createElement('span');
       name.className = 'unit-label';
       name.textContent = unit.name;

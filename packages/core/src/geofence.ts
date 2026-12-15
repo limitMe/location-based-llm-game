@@ -178,10 +178,10 @@ export function pointInPolygon(lng: number, lat: number, geometry: PolygonGeomet
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
     const pi = ring[i]!;
     const pj = ring[j]!;
-    const xi = pi[0];
-    const yi = pi[1];
-    const xj = pj[0];
-    const yj = pj[1];
+    const xi = pi[0]!;
+    const yi = pi[1]!;
+    const xj = pj[0]!;
+    const yj = pj[1]!;
 
     if (pointOnSegment(lng, lat, xi, yi, xj, yj)) return true;
 
@@ -199,10 +199,15 @@ export function pointInFence(lat: number, lng: number, geometry: PolygonGeometry
   return pointInPolygon(lng, lat, geometry);
 }
 
-function edges(ring: [number, number][]): Array<[[number, number], [number, number]]> {
+function edges(ring: number[][]): Array<[[number, number], [number, number]]> {
   const result: Array<[[number, number], [number, number]]> = [];
   for (let i = 0; i < ring.length - 1; i += 1) {
-    result.push([ring[i]!, ring[i + 1]!]);
+    const first = ring[i]!;
+    const second = ring[i + 1]!;
+    result.push([
+      [first[0]!, first[1]!],
+      [second[0]!, second[1]!],
+    ]);
   }
   return result;
 }
@@ -220,9 +225,9 @@ export function polygonsIntersect(a: PolygonGeometry, b: PolygonGeometry): boole
 
   // No edge crossings: either disjoint or one polygon contains the other.
   const aVertex = ringA[0]!;
-  if (pointInPolygon(aVertex[0], aVertex[1], b)) return true;
+  if (pointInPolygon(aVertex[0]!, aVertex[1]!, b)) return true;
   const bVertex = ringB[0]!;
-  if (pointInPolygon(bVertex[0], bVertex[1], a)) return true;
+  if (pointInPolygon(bVertex[0]!, bVertex[1]!, a)) return true;
 
   return false;
 }

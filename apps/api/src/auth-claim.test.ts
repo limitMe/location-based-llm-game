@@ -206,9 +206,11 @@ describe('P0 identity: devices, sessions, geofence claim, snapshot', () => {
     });
     expect(snapshot.serverTime).toBeTruthy();
 
-    // Item holder mapping is nested in DTOs.
+    // Items belong directly to players (factions); unaligned items stay null.
     const seal = snapshot.items.find((item: { name: string }) => item.name === '传国玉玺');
-    expect(seal.holder).toEqual({ type: 'city', id: ctx.seeded.cities.find((c) => c.key === 'luoyang')!.id });
+    expect(seal.ownerPlayerId).toBeNull();
+    const grain = snapshot.items.find((item: { name: string }) => item.name === '粮草');
+    expect(grain.ownerPlayerId).toBe(ctx.seeded.players.find((p) => p.key === 'cao')!.id);
     const archers = snapshot.units.find((unit: { name: string }) => unit.name === '徐州弓手');
     expect(archers.locationCityId).toBeNull();
     expect(typeof archers.lat).toBe('number');

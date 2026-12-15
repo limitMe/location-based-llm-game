@@ -93,6 +93,7 @@ function makeSnapshot(overrides: Partial<TurnInputSnapshot> = {}): TurnInputSnap
           avatarAssetId: null,
           status: 'active',
           attributes: { experience: 120, prestige: 80 },
+          territory: null,
           createdTurn: 1,
           updatedTurn: 1,
         },
@@ -330,11 +331,9 @@ describe('P2 structured output schema and normalization', () => {
       op: 'ownership.set',
       entity: `city:${CITY_1}`,
       ownerPlayerId: null,
-      holder: null,
       sourceOrderId: null,
     }) as Record<string, unknown>;
     expect(ownership.ownerPlayerId).toBeNull();
-    expect(ownership.holder).toBeNull();
     expect('sourceOrderId' in ownership).toBe(false);
   });
 

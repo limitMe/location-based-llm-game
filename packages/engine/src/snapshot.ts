@@ -38,6 +38,7 @@ function toPlayerDTO(row: typeof players.$inferSelect): PlayerDTO {
     avatarAssetId: row.avatarAssetId,
     status: row.status,
     attributes: row.attributes ?? {},
+    territory: row.territory ?? null,
     createdTurn: row.createdTurn,
     updatedTurn: row.updatedTurn,
   };
@@ -82,7 +83,7 @@ function toItemDTO(row: typeof items.$inferSelect): ItemDTO {
     attributes: row.attributes ?? {},
     rarity: row.rarity,
     quantity: row.quantity,
-    holder: row.holderType && row.holderId ? { type: row.holderType, id: row.holderId } : null,
+    ownerPlayerId: row.ownerPlayerId,
     createdTurn: row.createdTurn,
     updatedTurn: row.updatedTurn,
   };

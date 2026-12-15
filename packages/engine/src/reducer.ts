@@ -32,7 +32,7 @@ function rewriteCreatedRefs(
     const realId = mapId(item.id);
     state.items.delete(item.id);
     item.id = realId;
-    if (item.holder) item.holder = { ...item.holder, id: mapId(item.holder.id) };
+    if (item.ownerPlayerId !== null) item.ownerPlayerId = mapId(item.ownerPlayerId);
     state.items.set(realId, item);
   }
 
@@ -172,6 +172,7 @@ export async function applyReductionToDb(
         avatarAssetId: player.avatarAssetId,
         status: player.status,
         attributes: player.attributes,
+        territory: player.territory,
         updatedTurn: turn,
         updatedAt: now,
       })
@@ -240,8 +241,6 @@ export async function applyReductionToDb(
   }
 
   for (const item of reduction.upserts.items) {
-    const holderType = item.holder?.type ?? null;
-    const holderId = item.holder?.id ?? null;
     if (createdItemIds.has(item.id)) {
       await tx.insert(items).values({
         id: item.id,
@@ -251,8 +250,7 @@ export async function applyReductionToDb(
         attributes: item.attributes,
         rarity: item.rarity,
         quantity: item.quantity,
-        holderType,
-        holderId,
+        ownerPlayerId: item.ownerPlayerId,
         createdTurn: turn,
         updatedTurn: turn,
         createdAt: now,
@@ -267,8 +265,7 @@ export async function applyReductionToDb(
           attributes: item.attributes,
           rarity: item.rarity,
           quantity: item.quantity,
-          holderType,
-          holderId,
+          ownerPlayerId: item.ownerPlayerId,
           updatedTurn: turn,
           updatedAt: now,
         })

@@ -4,6 +4,7 @@ import {
   IsoDateTimeSchema,
   LatitudeSchema,
   LongitudeSchema,
+  PolygonGeometrySchema,
   UuidSchema,
 } from './primitives.js';
 
@@ -24,6 +25,7 @@ export const PlayerDTOSchema = z
     avatarAssetId: z.string().nullable(),
     status: PlayerStatusSchema,
     attributes: AttributesSchema,
+    territory: PolygonGeometrySchema.nullable(),
     createdTurn: z.number().int(),
     updatedTurn: z.number().int(),
   })
@@ -62,13 +64,6 @@ export const UnitDTOSchema = z
   })
   .openapi('Unit');
 
-export const ItemHolderSchema = z
-  .object({
-    type: z.enum(['player', 'city', 'unit']),
-    id: UuidSchema,
-  })
-  .openapi('ItemHolder');
-
 export const ItemDTOSchema = z
   .object({
     id: UuidSchema,
@@ -78,7 +73,8 @@ export const ItemDTOSchema = z
     attributes: AttributesSchema,
     rarity: z.string(),
     quantity: z.number().int().min(0),
-    holder: ItemHolderSchema.nullable(),
+    /** Owning player (faction); null means unaligned. */
+    ownerPlayerId: UuidSchema.nullable(),
     createdTurn: z.number().int(),
     updatedTurn: z.number().int(),
   })

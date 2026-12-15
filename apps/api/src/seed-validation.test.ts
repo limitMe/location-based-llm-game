@@ -89,6 +89,25 @@ describe('P0 seeding, migrations and schema invariants', () => {
     await expectSeedRejected(handle, missingFence, /must define a claim fence/);
   });
 
+  it('persists initial player territory polygons and rejects invalid geometry', async () => {
+    const handle = await freshDb();
+    const input = demoClone();
+    // Unclosed ring is normalized and persisted on the player.
+    const ring = input.players[0].territory.coordinates[0];
+    ring.pop();
+    const result = await seedGame(handle.db, defaultThemeRegistry, input);
+    const rows = await handle.db.execute(
+      sql`select territory from players where id = ${result.players[0]!.id}`,
+    ).then((r) => r.rows as Array<{ territory: { type: string; coordinates: number[][][] } }>);
+    const territory = rows[0]!.territory;
+    expect(territory.type).toBe('Polygon');
+    expect(territory.coordinates[0]![0]).toEqual(territory.coordinates[0]!.at(-1));
+
+    const bad = demoClone();
+    bad.players[0].territory = { type: 'Point', coordinates: [121.47, 31.23] };
+    await expectSeedRejected(handle, bad, /invalid territory/);
+  });
+
   it('validates theme attributes without silent clamping and rejects unknown keys/types', async () => {
     const handle = await freshDb();
 
@@ -161,6 +180,8 @@ describe('P0 seeding, migrations and schema invariants', () => {
       '0002_p1_turn_engine.sql',
       '0003_relax_claim_accuracy.sql',
       '0004_p2_model_provider.sql',
+      '0005_player_territory.sql',
+      '0006_item_owner_player.sql',
     ]);
 
     const input = demoClone();
@@ -186,7 +207,7 @@ describe('P0 seeding, migrations and schema invariants', () => {
     expect(row!.summary).toBe('s');
   });
 
-  it('enforces database check constraints for unit location and item holder pairs', async () => {
+  it('enforces database check constraints for unit location and item ownership', async () => {
     const handle = await freshDb();
     const seeded = await seedGame(handle.db, defaultThemeRegistry, demoClone());
     await expect(
@@ -196,7 +217,7 @@ describe('P0 seeding, migrations and schema invariants', () => {
     ).rejects.toThrow();
     await expect(
       handle.db.execute(
-        sql`insert into items (id, game_id, name, description, attributes, rarity, quantity, holder_type) values (${uuidv7()}, ${seeded.gameId}, 'bad', '', '{}'::jsonb, 'common', 1, 'city')`,
+        sql`insert into items (id, game_id, name, description, attributes, rarity, quantity, owner_player_id) values (${uuidv7()}, ${seeded.gameId}, 'bad', '', '{}'::jsonb, 'common', 1, ${uuidv7()})`,
       ),
     ).rejects.toThrow();
   });

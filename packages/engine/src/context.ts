@@ -69,7 +69,7 @@ const L0_CONTRACT = `你是回合制位置游戏的裁决者。你只能提交�
 - historyEntry: {summary, narrative, events[]} 本回合公开战报。
 - currentState: {narrative, keyFacts[], openThreads[]} 新世界概览。
 硬性规则：
-1. 只引用 L3/L4 中存在的实体 ID；新建实体使用 entity.create 的 ref，并在后续操作中以 "unit:new:<ref>" 或 "item:new:<ref>" 引用，最终 ID 由服务端生成。实体引用格式为 "<kind>:<uuid>"。
+1. 只引用 L3/L4 中存在的实体 ID；新建实体使用 entity.create 的 ref，并在后续操作中以 "unit:new:<ref>" 或 "item:new:<ref>" 引用，最终 ID 由服务端生成。实体引用格式为 "<kind>:<uuid>"。物品（item）只直接归属玩家/阵营（ownerPlayerId，可为 null 表示无归属），不归属城池或单位。
 2. 不得修改游戏时间、回合号、旧 history、结算记录、设备、围栏或令牌；这些字段不存在于 Schema 中。
 3. rejected 的指令不得附带任何 sourceOrderId 指向它的操作。每条已确认指令都必须有且只有一个裁定。
 4. 数值属性只能使用主题允许的 key，并在主题范围内；越界不会被截断，而是整份提案校验失败。整数属性必须是整数。
@@ -193,20 +193,6 @@ const PROPOSAL_JSON_SCHEMA = {
               ownerPlayerId: {
                 anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }],
               },
-              holder: {
-                anyOf: [
-                  {
-                    type: 'object',
-                    additionalProperties: false,
-                    required: ['type', 'id'],
-                    properties: {
-                      type: { type: 'string', enum: ['player', 'city', 'unit'] },
-                      id: { type: 'string', minLength: 1, maxLength: 80 },
-                    },
-                  },
-                  { type: 'null' },
-                ],
-              },
               sourceOrderId: { type: 'string', minLength: 1, maxLength: 64 },
             },
           },
@@ -247,19 +233,8 @@ const PROPOSAL_JSON_SCHEMA = {
                   lng: { anyOf: [{ type: 'number', minimum: -180, maximum: 180 }, { type: 'null' }] },
                   rarity: { type: 'string', minLength: 1, maxLength: 48 },
                   quantity: { type: 'integer', minimum: 1, maximum: 1000000 },
-                  holder: {
-                    anyOf: [
-                      {
-                        type: 'object',
-                        additionalProperties: false,
-                        required: ['type', 'id'],
-                        properties: {
-                          type: { type: 'string', enum: ['player', 'city', 'unit'] },
-                          id: { type: 'string', minLength: 1, maxLength: 80 },
-                        },
-                      },
-                      { type: 'null' },
-                    ],
+                  ownerPlayerId: {
+                    anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }],
                   },
                   attributes: {
                     type: 'object',
@@ -382,7 +357,7 @@ const STRICT_NULLABLE_OPTIONAL_KEYS = new Set([
 /**
  * Strict JSON Schema requires all keys to be present; optional keys may be
  * sent as null. Strip those transport nulls before Zod validation. Fields that
- * are genuinely nullable in the contract (e.g. ownerPlayerId, holder) keep null.
+ * are genuinely nullable in the contract (e.g. ownerPlayerId) keep null.
  */
 export function normalizeStrictProposalNulls(input: unknown): unknown {
   if (Array.isArray(input)) return input.map((item) => normalizeStrictProposalNulls(item));

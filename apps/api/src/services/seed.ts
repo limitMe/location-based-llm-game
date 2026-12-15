@@ -57,6 +57,7 @@ const SeedPlayerSchema = z
     avatarAssetId: z.string().max(200).nullable().default(null),
     status: z.enum(['unclaimed', 'active', 'disabled']).default('unclaimed'),
     attributes: z.record(z.string(), z.number().finite()).default({}),
+    territory: z.unknown().nullable().optional(),
     fence: SeedFenceSchema.optional(),
   })
   .strict();
@@ -95,13 +96,8 @@ const SeedItemSchema = z
     description: z.string().max(4000).default(''),
     rarity: z.string().min(1),
     quantity: z.number().int().min(0),
-    holder: z
-      .object({
-        type: z.enum(['player', 'city', 'unit']),
-        key: KeySchema,
-      })
-      .nullable()
-      .default(null),
+    /** Owning player key; null means unaligned. */
+    ownerKey: KeySchema.nullable().default(null),
     attributes: z.record(z.string(), z.number().finite()).default({}),
   })
   .strict();
@@ -202,7 +198,19 @@ export async function seedGame(
 
   // Players and fences ------------------------------------------------------
   const playerIdByKey = new Map<string, string>();
-  for (const player of input.players) playerIdByKey.set(player.key, nextId());
+  const territoryByKey = new Map<string, PolygonGeometry | null>();
+  for (const player of input.players) {
+    playerIdByKey.set(player.key, nextId());
+    let territory: PolygonGeometry | null = null;
+    if (player.territory !== undefined && player.territory !== null) {
+      try {
+        territory = normalizePolygonFence(player.territory);
+      } catch (error) {
+        throw new Error(`Player "${player.key}" has invalid territory: ${(error as Error).message}`);
+      }
+    }
+    territoryByKey.set(player.key, territory);
+  }
 
   const playerRows = input.players.map((player) => {
     const attributes = normalizeThemeAttributes(theme, 'player', player.attributes);
@@ -216,6 +224,7 @@ export async function seedGame(
       avatarAssetId: player.avatarAssetId,
       status: player.status,
       attributes,
+      territory: territoryByKey.get(player.key) ?? null,
       createdTurn: 1,
       updatedTurn: 1,
       createdAt: now,
@@ -362,19 +371,11 @@ export async function seedGame(
     if (!rarityIds.has(item.rarity)) {
       throw new Error(`Item "${item.key}" has unknown rarity "${item.rarity}" for theme ${theme.manifest.id}`);
     }
-    let holderType: 'player' | 'city' | 'unit' | null = null;
-    let holderId: string | null = null;
-    if (item.holder) {
-      holderType = item.holder.type;
-      const lookup =
-        holderType === 'player'
-          ? playerIdByKey
-          : holderType === 'city'
-            ? cityIdByKey
-            : unitIdByKey;
-      holderId = lookup.get(item.holder.key) ?? null;
-      if (!holderId) {
-        throw new Error(`Item "${item.key}" references unknown ${holderType} "${item.holder.key}"`);
+    let ownerPlayerId: string | null = null;
+    if (item.ownerKey !== null) {
+      ownerPlayerId = playerIdByKey.get(item.ownerKey) ?? null;
+      if (!ownerPlayerId) {
+        throw new Error(`Item "${item.key}" references unknown ownerKey "${item.ownerKey}"`);
       }
     }
     return {
@@ -385,8 +386,7 @@ export async function seedGame(
       attributes: normalizeThemeAttributes(theme, 'item', item.attributes),
       rarity: item.rarity,
       quantity: item.quantity,
-      holderType,
-      holderId,
+      ownerPlayerId,
       createdTurn: 1,
       updatedTurn: 1,
       createdAt: now,
@@ -457,6 +457,105 @@ export async function seedGame(
   };
 }
 
+interface LocalPoint {
+  x: number;
+  y: number;
+}
+
+function clipLocalPolygon(
+  polygon: LocalPoint[],
+  normalX: number,
+  normalY: number,
+  limit: number,
+): LocalPoint[] {
+  const eps = 1e-9;
+  const result: LocalPoint[] = [];
+  for (let index = 0; index < polygon.length; index += 1) {
+    const start = polygon[index]!;
+    const end = polygon[(index + 1) % polygon.length]!;
+    const startValue = normalX * start.x + normalY * start.y - limit;
+    const endValue = normalX * end.x + normalY * end.y - limit;
+    const startInside = startValue <= eps;
+    const endInside = endValue <= eps;
+    if (startInside && endInside) {
+      result.push(end);
+    } else if (startInside && !endInside) {
+      const t = startValue / (startValue - endValue);
+      result.push({
+        x: start.x + (end.x - start.x) * t,
+        y: start.y + (end.y - start.y) * t,
+      });
+    } else if (!startInside && endInside) {
+      const t = startValue / (startValue - endValue);
+      result.push(
+        {
+          x: start.x + (end.x - start.x) * t,
+          y: start.y + (end.y - start.y) * t,
+        },
+        end,
+      );
+    }
+  }
+  return result;
+}
+
+/**
+ * Build non-overlapping initial territory polygons for demo/scaffold seeds.
+ * Each player receives the Voronoi cell of their anchor point clipped to a
+ * local bounding square, so the cells partition the play area cleanly.
+ */
+export function buildInitialTerritories(
+  center: { lat: number; lng: number },
+  anchors: Array<{ key: string; lat: number; lng: number }>,
+  options: { marginMeters?: number } = {},
+): Map<string, PolygonGeometry> {
+  const metersPerDegreeLat = 111_320;
+  const metersPerDegreeLng =
+    metersPerDegreeLat * Math.max(Math.cos((center.lat * Math.PI) / 180), 0.01);
+  const local = anchors.map((anchor) => ({
+    key: anchor.key,
+    x: (anchor.lng - center.lng) * metersPerDegreeLng,
+    y: (anchor.lat - center.lat) * metersPerDegreeLat,
+  }));
+  const maxDistance = local.reduce((max, point) => Math.max(max, Math.hypot(point.x, point.y)), 0);
+  const halfExtent = maxDistance + (options.marginMeters ?? 520);
+  const result = new Map<string, PolygonGeometry>();
+
+  for (const anchor of local) {
+    let polygon: LocalPoint[] = [
+      { x: -halfExtent, y: -halfExtent },
+      { x: halfExtent, y: -halfExtent },
+      { x: halfExtent, y: halfExtent },
+      { x: -halfExtent, y: halfExtent },
+    ];
+    for (const other of local) {
+      if (other.key === anchor.key) continue;
+      const normalX = other.x - anchor.x;
+      const normalY = other.y - anchor.y;
+      const limit =
+        (other.x * other.x + other.y * other.y - anchor.x * anchor.x - anchor.y * anchor.y) / 2;
+      polygon = clipLocalPolygon(polygon, normalX, normalY, limit);
+      if (polygon.length < 3) break;
+    }
+    const ring: [number, number][] = [];
+    const round = (value: number) => Number(value.toFixed(6));
+    for (const point of polygon) {
+      const lng = round(center.lng + point.x / metersPerDegreeLng);
+      const lat = round(center.lat + point.y / metersPerDegreeLat);
+      const previous = ring[ring.length - 1];
+      if (previous && previous[0] === lng && previous[1] === lat) continue;
+      ring.push([lng, lat]);
+    }
+    if (ring.length >= 3) {
+      const first = ring[0]!;
+      const last = ring[ring.length - 1]!;
+      if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]]);
+      result.set(anchor.key, { type: 'Polygon', coordinates: [ring] });
+    }
+  }
+  return result;
+}
+
 export interface DemoSeedOptions {
   themeId?: 'three-kingdoms' | 'zombie-outbreak';
   center?: { lat: number; lng: number };
@@ -480,6 +579,14 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
     const c0 = fenceCenter(0);
     const c1 = fenceCenter(120);
     const c2 = fenceCenter(240);
+    const schoolPos = at(420, 20);
+    const hospitalPos = at(420, 140);
+    const warehousePos = at(420, 250);
+    const territories = buildInitialTerritories(center, [
+      { key: 'chen', ...schoolPos },
+      { key: 'lin', ...hospitalPos },
+      { key: 'zhou', ...warehousePos },
+    ]);
     return {
       title: '余烬据点 · 演示局',
       themeId: 'zombie-outbreak',
@@ -510,6 +617,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
           rankTitle: '临时营地',
           status: 'unclaimed',
           attributes: { experience: 80, reputation: 45 },
+          territory: territories.get('chen') ?? null,
           fence: { type: 'circle', center: { lat: Number(c0.lat.toFixed(6)), lng: Number(c0.lng.toFixed(6)) }, radiusMeters: 55 },
         },
         {
@@ -520,6 +628,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
           rankTitle: '临时营地',
           status: 'unclaimed',
           attributes: { experience: 50, reputation: 60 },
+          territory: territories.get('lin') ?? null,
           fence: { type: 'circle', center: { lat: Number(c1.lat.toFixed(6)), lng: Number(c1.lng.toFixed(6)) }, radiusMeters: 55 },
         },
         {
@@ -530,6 +639,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
           rankTitle: '临时营地',
           status: 'unclaimed',
           attributes: { experience: 65, reputation: 35 },
+          territory: territories.get('zhou') ?? null,
           fence: { type: 'circle', center: { lat: Number(c2.lat.toFixed(6)), lng: Number(c2.lng.toFixed(6)) }, radiusMeters: 55 },
         },
       ],
@@ -540,7 +650,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
           description: '围墙高、操场大，被改造成收容幸存者的主据点。',
           isCapital: true,
           ownerKey: 'chen',
-          ...at(420, 20),
+          ...schoolPos,
           attributes: { defense: 62, ammo: 180, fuel: 60, food: 420, infectionRisk: 6 },
         },
         {
@@ -549,7 +659,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
           description: '药房在地下二层，走廊里偶尔传来不属于病人的脚步声。',
           isCapital: false,
           ownerKey: 'lin',
-          ...at(420, 140),
+          ...hospitalPos,
           attributes: { defense: 38, ammo: 40, fuel: 30, food: 150, infectionRisk: 22 },
         },
         {
@@ -558,7 +668,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
           description: '卷帘门紧闭的物流仓库，里面的物资足够撑过整个冬天。',
           isCapital: false,
           ownerKey: 'zhou',
-          ...at(420, 250),
+          ...warehousePos,
           attributes: { defense: 45, ammo: 90, fuel: 160, food: 260, infectionRisk: 12 },
         },
         {
@@ -616,7 +726,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
           description: '按人头定量配给的罐头与压缩饼干。',
           rarity: 'common',
           quantity: 16,
-          holder: { type: 'city', key: 'school' },
+          ownerKey: 'chen',
           attributes: { potency: 55 },
         },
         {
@@ -625,7 +735,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
           description: '冷藏箱里仅剩的几盒广谱抗生素。',
           rarity: 'scarce',
           quantity: 4,
-          holder: { type: 'city', key: 'hospital' },
+          ownerKey: 'lin',
           attributes: { potency: 85 },
         },
         {
@@ -634,7 +744,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
           description: '封在铁皮箱里的军用规格子弹。',
           rarity: 'military',
           quantity: 6,
-          holder: { type: 'city', key: 'warehouse' },
+          ownerKey: 'zhou',
           attributes: { potency: 90 },
         },
       ],
@@ -644,6 +754,14 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
   const c0 = fenceCenter(0);
   const c1 = fenceCenter(120);
   const c2 = fenceCenter(240);
+  const xuchangPos = at(420, 20);
+  const xuzhouPos = at(420, 140);
+  const changshaPos = at(420, 250);
+  const territories = buildInitialTerritories(center, [
+    { key: 'cao', ...xuchangPos },
+    { key: 'liu', ...xuzhouPos },
+    { key: 'sun', ...changshaPos },
+  ]);
   return {
     title: '三国割据 · 演示局',
     themeId: 'three-kingdoms',
@@ -674,6 +792,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
         rankTitle: '奋武将军',
         status: 'unclaimed',
         attributes: { experience: 120, prestige: 80 },
+        territory: territories.get('cao') ?? null,
         fence: { type: 'circle', center: { lat: Number(c0.lat.toFixed(6)), lng: Number(c0.lng.toFixed(6)) }, radiusMeters: 55 },
       },
       {
@@ -684,6 +803,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
         rankTitle: '别部司马',
         status: 'unclaimed',
         attributes: { experience: 60, prestige: 55 },
+        territory: territories.get('liu') ?? null,
         fence: { type: 'circle', center: { lat: Number(c1.lat.toFixed(6)), lng: Number(c1.lng.toFixed(6)) }, radiusMeters: 55 },
       },
       {
@@ -694,6 +814,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
         rankTitle: '破虏将军',
         status: 'unclaimed',
         attributes: { experience: 90, prestige: 70 },
+        territory: territories.get('sun') ?? null,
         fence: { type: 'circle', center: { lat: Number(c2.lat.toFixed(6)), lng: Number(c2.lng.toFixed(6)) }, radiusMeters: 55 },
       },
     ],
@@ -704,7 +825,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
         description: '颍川重镇，城高池深，曹操在此屯田养兵。',
         isCapital: true,
         ownerKey: 'cao',
-        ...at(420, 20),
+        ...xuchangPos,
         attributes: { defense: 78, food: 900, order: 72 },
       },
       {
@@ -713,7 +834,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
         description: '富庶之地，刘备初领州事，人心未定。',
         isCapital: false,
         ownerKey: 'liu',
-        ...at(420, 140),
+        ...xuzhouPos,
         attributes: { defense: 52, food: 650, order: 66 },
       },
       {
@@ -722,7 +843,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
         description: '荆南重镇，孙坚在此厉兵秣马。',
         isCapital: false,
         ownerKey: 'sun',
-        ...at(420, 250),
+        ...changshaPos,
         attributes: { defense: 60, food: 700, order: 64 },
       },
       {
@@ -789,7 +910,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
         description: '囤于许昌粮仓的粟米与草料。',
         rarity: 'common',
         quantity: 800,
-        holder: { type: 'city', key: 'xuchang' },
+        ownerKey: 'cao',
         attributes: { quality: 60 },
       },
       {
@@ -798,7 +919,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
         description: '据说随宫火失踪的汉室至宝，得之可正名分。',
         rarity: 'legendary',
         quantity: 1,
-        holder: { type: 'city', key: 'luoyang' },
+        ownerKey: null,
         attributes: { quality: 95 },
       },
       {
@@ -807,7 +928,7 @@ export function buildDemoSeed(options: DemoSeedOptions = {}): SeedGameDraft {
         description: '徐州工匠所制，可装备弓手队。',
         rarity: 'fine',
         quantity: 40,
-        holder: { type: 'unit', key: 'liu_archers' },
+        ownerKey: 'liu',
         attributes: { quality: 75 },
       },
     ],

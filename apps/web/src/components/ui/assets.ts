@@ -11,6 +11,12 @@ import tkBtnPrimary from '../../assets/ui/three-kingdoms/btn-primary.svg';
 import tkBtnSecondary from '../../assets/ui/three-kingdoms/btn-secondary.svg';
 import tkBtnNeutral from '../../assets/ui/three-kingdoms/btn-neutral.svg';
 import tkBtnDanger from '../../assets/ui/three-kingdoms/btn-danger.svg';
+import tkMapCity from '../../assets/ui/three-kingdoms/map/city.png';
+import tkMapCapital from '../../assets/ui/three-kingdoms/map/capital.png';
+import tkMapUnitLeader from '../../assets/ui/three-kingdoms/map/unit-leader.png';
+import tkMapUnitCavalry from '../../assets/ui/three-kingdoms/map/unit-cavalry.png';
+import tkMapUnitInfantry from '../../assets/ui/three-kingdoms/map/unit-infantry.png';
+import tkMapUnitArcher from '../../assets/ui/three-kingdoms/map/unit-archer.png';
 
 import zbAvatarFrame from '../../assets/ui/zombie-outbreak/avatar-frame.png';
 import zbAvatarPortrait from '../../assets/ui/zombie-outbreak/avatar-portrait.png';
@@ -23,9 +29,21 @@ import zbBtnPrimary from '../../assets/ui/zombie-outbreak/btn-primary.svg';
 import zbBtnSecondary from '../../assets/ui/zombie-outbreak/btn-secondary.svg';
 import zbBtnNeutral from '../../assets/ui/zombie-outbreak/btn-neutral.svg';
 import zbBtnDanger from '../../assets/ui/zombie-outbreak/btn-danger.svg';
+import zbMapCity from '../../assets/ui/zombie-outbreak/map/city.png';
+import zbMapCapital from '../../assets/ui/zombie-outbreak/map/capital.png';
+import zbMapUnitLeader from '../../assets/ui/zombie-outbreak/map/unit-leader.png';
+import zbMapUnitRescue from '../../assets/ui/zombie-outbreak/map/unit-rescue.png';
+import zbMapUnitMilitia from '../../assets/ui/zombie-outbreak/map/unit-militia.png';
+import zbMapUnitEngineer from '../../assets/ui/zombie-outbreak/map/unit-engineer.png';
 
 export type UiKit = 'three-kingdoms' | 'zombie-outbreak';
 export type GameButtonVariant = 'primary' | 'secondary' | 'neutral' | 'danger';
+
+export interface MapPinAssets {
+  city: string;
+  capital: string;
+  units: Record<string, string>;
+}
 
 export interface UiAssets {
   avatarFrame: string;
@@ -36,6 +54,7 @@ export interface UiAssets {
   sheetTexture: string;
   close: string;
   buttons: Record<GameButtonVariant, string>;
+  mapPins: MapPinAssets;
 }
 
 const UI_ASSETS: Record<UiKit, UiAssets> = {
@@ -53,6 +72,16 @@ const UI_ASSETS: Record<UiKit, UiAssets> = {
       neutral: tkBtnNeutral,
       danger: tkBtnDanger,
     },
+    mapPins: {
+      city: tkMapCity,
+      capital: tkMapCapital,
+      units: {
+        leader: tkMapUnitLeader,
+        cavalry: tkMapUnitCavalry,
+        infantry: tkMapUnitInfantry,
+        archer: tkMapUnitArcher,
+      },
+    },
   },
   'zombie-outbreak': {
     avatarFrame: zbAvatarFrame,
@@ -67,6 +96,16 @@ const UI_ASSETS: Record<UiKit, UiAssets> = {
       secondary: zbBtnSecondary,
       neutral: zbBtnNeutral,
       danger: zbBtnDanger,
+    },
+    mapPins: {
+      city: zbMapCity,
+      capital: zbMapCapital,
+      units: {
+        leader: zbMapUnitLeader,
+        rescue: zbMapUnitRescue,
+        militia: zbMapUnitMilitia,
+        engineer: zbMapUnitEngineer,
+      },
     },
   },
 };

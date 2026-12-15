@@ -37,6 +37,7 @@ export function toPlayerDTO(row: PlayerRow): PlayerDTO {
     avatarAssetId: row.avatarAssetId,
     status: row.status,
     attributes: row.attributes ?? {},
+    territory: row.territory ?? null,
     createdTurn: row.createdTurn,
     updatedTurn: row.updatedTurn,
   };
@@ -84,8 +85,7 @@ export function toItemDTO(row: ItemRow): ItemDTO {
     attributes: row.attributes ?? {},
     rarity: row.rarity,
     quantity: row.quantity,
-    holder:
-      row.holderType && row.holderId ? { type: row.holderType, id: row.holderId } : null,
+    ownerPlayerId: row.ownerPlayerId,
     createdTurn: row.createdTurn,
     updatedTurn: row.updatedTurn,
   };

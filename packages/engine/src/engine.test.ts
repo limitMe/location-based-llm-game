@@ -82,6 +82,7 @@ function makeSnapshot(overrides: Partial<TurnInputSnapshot> = {}): TurnInputSnap
           avatarAssetId: null,
           status: 'active',
           attributes: { experience: 120, prestige: 80 },
+          territory: null,
           createdTurn: 1,
           updatedTurn: 1,
         },
@@ -95,6 +96,7 @@ function makeSnapshot(overrides: Partial<TurnInputSnapshot> = {}): TurnInputSnap
           avatarAssetId: null,
           status: 'active',
           attributes: { experience: 60, prestige: 55 },
+          territory: null,
           createdTurn: 1,
           updatedTurn: 1,
         },
@@ -137,7 +139,7 @@ function makeSnapshot(overrides: Partial<TurnInputSnapshot> = {}): TurnInputSnap
           attributes: { quality: 60 },
           rarity: 'common',
           quantity: 10,
-          holder: { type: 'city', id: CITY_1 },
+          ownerPlayerId: PLAYER_A,
           createdTurn: 1,
           updatedTurn: 1,
         },
@@ -321,14 +323,25 @@ describe('Validator', () => {
     };
     expect(validateProposal(cityCreate, snapshot, theme).ok).toBe(false);
 
-    const removeWithItems = {
+    const unknownItemOwner = {
+      ...validProposal(),
+      operations: [
+        {
+          op: 'ownership.set',
+          entity: `item:${ITEM_1}`,
+          ownerPlayerId: '01937b7c-3d2e-7a4b-8c5d-6e7f8091a2ff',
+        },
+      ],
+    };
+    expect(validateProposal(unknownItemOwner, snapshot, theme).ok).toBe(false);
+
+    const legacyHolderField = {
       ...validProposal(),
       operations: [
         { op: 'ownership.set', entity: `item:${ITEM_1}`, holder: { type: 'unit', id: UNIT_1 } },
-        { op: 'entity.remove', entity: `unit:${UNIT_1}` },
       ],
     };
-    expect(validateProposal(removeWithItems, snapshot, theme).ok).toBe(false);
+    expect(validateProposal(legacyHolderField, snapshot, theme).ok).toBe(false);
   });
 });
 
@@ -395,7 +408,7 @@ describe('Reducer and FakeModelProvider', () => {
         {
           op: 'ownership.set',
           entity: `item:${ITEM_1}`,
-          holder: { type: 'unit', id: 'new:raiders' },
+          ownerPlayerId: PLAYER_A,
         },
         {
           op: 'item.adjust',
@@ -411,7 +424,7 @@ describe('Reducer and FakeModelProvider', () => {
         {
           op: 'ownership.set',
           entity: 'item:new:scroll',
-          holder: { type: 'player', id: PLAYER_A },
+          ownerPlayerId: PLAYER_A,
         },
         {
           op: 'entity.remove',
@@ -432,9 +445,9 @@ describe('Reducer and FakeModelProvider', () => {
     expect(moved.locationCityId).toBe(CITY_2);
     const item = reduction.upserts.items.find((entry) => entry.id === ITEM_1)!;
     expect(item.quantity).toBe(15);
-    expect(item.holder).toEqual({ type: 'unit', id: created.id });
+    expect(item.ownerPlayerId).toBe(PLAYER_A);
     const newItem = reduction.upserts.items.find((entry) => entry.name === '密信')!;
-    expect(newItem.holder).toEqual({ type: 'player', id: PLAYER_A });
+    expect(newItem.ownerPlayerId).toBe(PLAYER_A);
     expect(reduction.removed.unitIds).toEqual([UNIT_2]);
     expect(reduction.historyEntry.orderResults[0]).toMatchObject({
       orderText: '奇袭徐州并带走粮草',

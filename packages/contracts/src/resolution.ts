@@ -96,19 +96,11 @@ export const UnitMoveOperationSchema = z
   })
   .strict();
 
-export const EntityHolderRefSchema = z
-  .object({
-    type: z.enum(['player', 'city', 'unit']),
-    id: z.string().min(1).max(80),
-  })
-  .strict();
-
 export const OwnershipSetOperationSchema = z
   .object({
     op: z.literal('ownership.set'),
     entity: EntityRefSchema,
     ownerPlayerId: UuidSchema.nullable().optional(),
-    holder: EntityHolderRefSchema.nullable().optional(),
     sourceOrderId,
   })
   .strict();
@@ -133,7 +125,7 @@ export const EntityCreateDataSchema = z
     lng: LongitudeSchema.nullable().optional(),
     rarity: z.string().min(1).max(48).optional(),
     quantity: z.number().int().min(1).max(1_000_000).optional(),
-    holder: EntityHolderRefSchema.nullable().optional(),
+    ownerPlayerId: UuidSchema.nullable().optional(),
     attributes: z.record(z.string().min(1).max(48), z.number().finite()).optional(),
   })
   .strict();

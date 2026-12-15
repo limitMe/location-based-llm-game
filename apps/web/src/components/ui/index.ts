@@ -5,6 +5,6 @@ export { MessageBox } from './MessageBox.js';
 export { Panel } from './Panel.js';
 export { TimeFrame } from './TimeFrame.js';
 export { uiAssets, uiAssetsForTheme, uiKitForTheme } from './assets.js';
-export type { GameButtonVariant, UiAssets, UiKit } from './assets.js';
+export type { GameButtonVariant, MapPinAssets, UiAssets, UiKit } from './assets.js';
 export type { MessageButton } from './MessageBox.js';
 export type { SheetButton } from './BottomSheet.js';

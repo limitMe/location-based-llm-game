@@ -58,16 +58,6 @@ function controllerLabel(snapshot: GameSnapshotResponse, unit: UnitDTO): string 
   );
 }
 
-function HolderLabel({ snapshot, holder }: { snapshot: GameSnapshotResponse; holder: NonNullable<ItemDTO['holder']> }) {
-  if (holder.type === 'player') {
-    return <>{snapshot.players.find((p) => p.id === holder.id)?.name ?? '未知'}{snapshot.theme.terms.player}</>;
-  }
-  if (holder.type === 'city') {
-    return <>{snapshot.cities.find((c) => c.id === holder.id)?.name ?? '未知'}{snapshot.theme.terms.city}</>;
-  }
-  return <>{snapshot.units.find((u) => u.id === holder.id)?.name ?? '未知'}{snapshot.theme.terms.unit}</>;
-}
-
 function ItemRow({
   snapshot,
   item,
@@ -104,9 +94,6 @@ function CityView({ snapshot, city }: { snapshot: GameSnapshotResponse; city: Ci
   const ownerLabel = city.ownerPlayerId === null ? '中立' : owner?.name ?? '未知';
   const color = factionColor(theme, city.ownerPlayerId, players);
   const stationed = snapshot.units.filter((unit) => unit.locationCityId === city.id);
-  const heldItems = snapshot.items.filter(
-    (item) => item.holder?.type === 'city' && item.holder.id === city.id,
-  );
 
   return (
     <div className="entity-detail">
@@ -166,22 +153,6 @@ function CityView({ snapshot, city }: { snapshot: GameSnapshotResponse; city: Ci
           })}
         </div>
       )}
-
-      <SectionTitle index="03" title={`${theme.terms.city}${theme.terms.item}`} count={heldItems.length} />
-      {heldItems.length === 0 ? (
-        <p className="empty-hint">此处没有存放的{theme.terms.item}。</p>
-      ) : (
-        <div className="entity-list">
-          {heldItems.map((item) => (
-            <ItemRow
-              key={item.id}
-              snapshot={snapshot}
-              item={item}
-              onSelect={(id) => selectEntity('item', id)}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -195,9 +166,6 @@ function UnitView({ snapshot, unit }: { snapshot: GameSnapshotResponse; unit: Un
   const city = unit.locationCityId
     ? snapshot.cities.find((entry) => entry.id === unit.locationCityId)
     : null;
-  const heldItems = snapshot.items.filter(
-    (item) => item.holder?.type === 'unit' && item.holder.id === unit.id,
-  );
 
   return (
     <div className="entity-detail">
@@ -254,30 +222,17 @@ function UnitView({ snapshot, unit }: { snapshot: GameSnapshotResponse; unit: Un
           </div>
         </div>
       )}
-
-      {heldItems.length > 0 && (
-        <>
-          <SectionTitle index="03" title={`携带${theme.terms.item}`} count={heldItems.length} />
-          <div className="entity-list">
-            {heldItems.map((item) => (
-              <ItemRow
-                key={item.id}
-                snapshot={snapshot}
-                item={item}
-                onSelect={(id) => selectEntity('item', id)}
-              />
-            ))}
-          </div>
-        </>
-      )}
     </div>
   );
 }
 
 function ItemView({ snapshot, item }: { snapshot: GameSnapshotResponse; item: ItemDTO }) {
-  const { theme } = snapshot;
-  const selectEntity = useAppStore((s) => s.selectEntity);
+  const { theme, me, players } = snapshot;
   const rarity = rarityMeta(theme, item.rarity);
+  const owner = item.ownerPlayerId
+    ? players.find((player) => player.id === item.ownerPlayerId) ?? null
+    : null;
+  const ownerColor = owner ? factionColor(theme, owner.id, players) : undefined;
 
   return (
     <div className="entity-detail">
@@ -302,40 +257,22 @@ function ItemView({ snapshot, item }: { snapshot: GameSnapshotResponse; item: It
       <SectionTitle index="01" title="属性" />
       <AttributeGrid defs={theme.attributes.item} attributes={item.attributes} />
 
-      <SectionTitle index="02" title="持有者" />
-      {item.holder === null ? (
-        <p className="empty-hint">尚未被任何对象持有。</p>
-      ) : item.holder.type === 'player' ? (
+      <SectionTitle index="02" title="归属" />
+      {owner === null ? (
+        <p className="empty-hint">暂未归属任何{theme.terms.player}。</p>
+      ) : (
         <div className="entity-row static-row">
-          <span className="item-gem" style={{ background: rarity.color }} aria-hidden="true" />
+          <span className="item-gem" style={{ background: ownerColor ?? rarity.color }} aria-hidden="true" />
           <span className="entity-row-main">
             <span className="entity-row-title">
-              由 <HolderLabel snapshot={snapshot} holder={item.holder} /> 持有
+              归属 {owner.name}
+              {owner.id === me.player.id && <em className="tag tag-accent">我方</em>}
             </span>
-            <span className="entity-row-sub">{theme.terms.player}持有的{theme.terms.item}</span>
+            <span className="entity-row-sub">
+              {theme.terms.player}持有的{theme.terms.item}
+            </span>
           </span>
         </div>
-      ) : (
-        <button
-          type="button"
-          className="entity-row"
-          onClick={() => {
-            if (item.holder && item.holder.type !== 'player') {
-              selectEntity(item.holder.type, item.holder.id);
-            }
-          }}
-        >
-          <span className="item-gem" style={{ background: rarity.color }} aria-hidden="true" />
-          <span className="entity-row-main">
-            <span className="entity-row-title">
-              由 <HolderLabel snapshot={snapshot} holder={item.holder} /> 持有
-            </span>
-            <span className="entity-row-sub">查看持有者详情</span>
-          </span>
-          <span className="entity-chevron" aria-hidden="true">
-            ›
-          </span>
-        </button>
       )}
     </div>
   );

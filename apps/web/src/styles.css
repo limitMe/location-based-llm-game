@@ -1048,42 +1048,64 @@ code {
   transform: scale(0.94);
 }
 
+.map-pin-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
 .city-core {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 30px;
-  height: 30px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--faction, var(--c-muted));
-  color: #fff;
-  border: 2px solid var(--c-surface);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.38);
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4));
 }
 
 .city-marker.is-capital .city-core {
-  width: 34px;
-  height: 34px;
-  font-size: 15px;
-  box-shadow: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--faction), 0 4px 12px rgba(0, 0, 0, 0.38);
+  width: 48px;
+  height: 48px;
+}
+
+.city-marker.is-capital .city-core::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid var(--faction, var(--c-muted));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.city-marker.is-capital.is-mine .city-core::after {
+  inset: -4px;
+  border-width: 3px;
+  box-shadow:
+    0 0 9px color-mix(in srgb, var(--faction) 62%, transparent),
+    0 0 0 1px rgba(0, 0, 0, 0.28);
 }
 
 .city-marker.is-mine .city-label {
   font-weight: 800;
 }
 
+.city-marker.is-capital .city-label {
+  top: calc(100% + 3px);
+}
+
 .map-marker.is-selected .city-core {
   outline: 3px solid var(--c-accent);
-  outline-offset: 2px;
+  outline-offset: 5px;
 }
 
 .city-label {
@@ -1106,7 +1128,7 @@ code {
 
 .capital-badge {
   position: absolute;
-  bottom: calc(100% - 2px);
+  bottom: calc(100% + 1px);
   left: 50%;
   transform: translateX(-50%);
   padding: 2px 6px;
@@ -1121,34 +1143,43 @@ code {
   pointer-events: none;
 }
 
+.city-marker.is-capital .capital-badge {
+  bottom: calc(100% + 5px);
+}
+
 .unit-glyph {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 25px;
-  height: 25px;
-  border-radius: 9px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--c-surface);
-  color: var(--faction, var(--c-muted));
-  border: 2px solid var(--faction, var(--c-muted));
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.34);
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
 }
 
-.unit-marker.is-mine .unit-glyph {
-  background: var(--faction, var(--c-accent));
-  color: #fff;
+.unit-faction-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--faction, var(--c-muted));
+  border: 2px solid var(--c-surface);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 1px 4px rgba(0, 0, 0, 0.4);
+  box-sizing: border-box;
+  pointer-events: none;
 }
 
 .unit-marker.is-selected .unit-glyph {
-  box-shadow: 0 0 0 3px var(--c-accent), 0 3px 10px rgba(0, 0, 0, 0.42);
+  outline: 3px solid var(--c-accent);
+  outline-offset: 4px;
 }
 
 .unit-label {

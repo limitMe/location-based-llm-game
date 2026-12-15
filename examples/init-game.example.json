@@ -22,6 +22,21 @@
       "rankTitle": "奋武将军",
       "status": "unclaimed",
       "attributes": { "experience": 80, "prestige": 60 },
+      "territory": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [121.4698, 31.2345],
+            [121.472, 31.2362],
+            [121.4758, 31.2358],
+            [121.4762, 31.2332],
+            [121.4748, 31.231],
+            [121.471, 31.2314],
+            [121.4698, 31.233],
+            [121.4698, 31.2345]
+          ]
+        ]
+      },
       "fence": {
         "type": "circle",
         "center": { "lat": 31.231929, "lng": 121.4737 },
@@ -36,6 +51,20 @@
       "rankTitle": "别部司马",
       "status": "unclaimed",
       "attributes": { "experience": 50, "prestige": 45 },
+      "territory": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [121.4714, 31.2278],
+            [121.4734, 31.2296],
+            [121.4768, 31.2292],
+            [121.478, 31.227],
+            [121.4765, 31.2248],
+            [121.4732, 31.2252],
+            [121.4714, 31.2278]
+          ]
+        ]
+      },
       "fence": {
         "type": "circle",
         "center": { "lat": 31.229636, "lng": 121.475248 },
@@ -103,7 +132,7 @@
       "description": "北城粮仓的存粮。",
       "rarity": "common",
       "quantity": 600,
-      "holder": { "type": "city", "key": "north" },
+      "ownerKey": "wei",
       "attributes": { "quality": 65 }
     },
     {
@@ -112,7 +141,7 @@
       "description": "传说可以号令旧港船工的信物。",
       "rarity": "legendary",
       "quantity": 1,
-      "holder": { "type": "city", "key": "harbor" },
+      "ownerKey": null,
       "attributes": { "quality": 90 }
     }
   ]

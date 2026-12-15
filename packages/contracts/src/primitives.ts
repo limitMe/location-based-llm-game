@@ -19,10 +19,22 @@ export const AttributesSchema = z.record(z.string(), z.number().finite()).openap
   description: 'Flat map of attribute keys to finite numbers. Schema comes from the theme.',
 });
 
+const LngLatPositionSchema = z
+  .array(z.number().finite())
+  .length(2)
+  .refine(
+    (position) => {
+      const lng = position[0]!;
+      const lat = position[1]!;
+      return lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90;
+    },
+    { message: 'Polygon positions must be valid WGS84 [lng, lat] pairs' },
+  );
+
 export const PolygonGeometrySchema = z
   .object({
     type: z.literal('Polygon'),
-    coordinates: z.array(z.array(z.tuple([LongitudeSchema, LatitudeSchema])).min(4)).min(1),
+    coordinates: z.array(z.array(LngLatPositionSchema).min(4)).min(1),
   })
   .openapi('PolygonGeometry');
 

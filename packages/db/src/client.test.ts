@@ -20,6 +20,8 @@ describe('database migrations', () => {
       '0002_p1_turn_engine.sql',
       '0003_relax_claim_accuracy.sql',
       '0004_p2_model_provider.sql',
+      '0005_player_territory.sql',
+      '0006_item_owner_player.sql',
     ]);
     const handle = await createPgliteDatabase();
     handles.push(handle);
@@ -61,6 +63,8 @@ describe('database migrations', () => {
       '0002_p1_turn_engine.sql',
       '0003_relax_claim_accuracy.sql',
       '0004_p2_model_provider.sql',
+      '0005_player_territory.sql',
+      '0006_item_owner_player.sql',
     ]);
   });
 
