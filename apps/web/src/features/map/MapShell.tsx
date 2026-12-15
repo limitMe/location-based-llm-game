@@ -119,9 +119,8 @@ export function MapShell({ snapshot }: MapShellProps) {
     }
     const bounds = new maplibregl.LngLatBounds();
     for (const point of points) bounds.extend(point);
-    const drawerSpace = Math.min(360, Math.round(window.innerHeight * 0.42));
     map.fitBounds(bounds, {
-      padding: { top: 168, bottom: drawerSpace, left: 68, right: 68 },
+      padding: { top: 168, bottom: 96, left: 68, right: 68 },
       maxZoom: 13.2,
       duration: 0,
     });
@@ -247,13 +246,6 @@ export function MapShell({ snapshot }: MapShellProps) {
     [],
   );
 
-  const handleOpenOverview = useCallback(() => {
-    const state = useAppStore.getState();
-    state.clearSelection();
-    state.setDrawerTab('overview');
-    state.setDrawerSnap(state.drawerSnap === 'full' ? 'full' : 'half');
-  }, []);
-
   const handleRecenter = useCallback(async () => {
     if (locating) return;
     setLocating(true);
@@ -300,7 +292,6 @@ export function MapShell({ snapshot }: MapShellProps) {
               theme={theme}
               name={me.player.name}
               rankTitle={me.player.rankTitle}
-              onClick={handleOpenOverview}
             />
             <div className="map-avatar-plate">
               <strong>{me.player.name}</strong>

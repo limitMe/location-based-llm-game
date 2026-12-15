@@ -51,8 +51,8 @@ export const threeKingdomsManifest = {
     item: [{ key: 'quality', label: '品质', integer: true }],
   },
   map: {
-    styleUrl: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
-    attribution: '© OpenStreetMap contributors © CARTO',
+    styleUrl: '/map-styles/three-kingdoms-terrain.json',
+    attribution: '地形 © Esri · 边界与水域 © OpenStreetMap contributors · OpenFreeMap',
     skin: 'parchment',
     colors: {
       background: '#efe5d0',
@@ -113,8 +113,8 @@ export const zombieOutbreakManifest = {
     item: [{ key: 'potency', label: '效用', integer: true }],
   },
   map: {
-    styleUrl: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-    attribution: '© OpenStreetMap contributors © CARTO',
+    styleUrl: '/map-styles/zombie-outbreak-dark.json',
+    attribution: '© OpenStreetMap contributors · OpenFreeMap',
     skin: 'night',
     colors: {
       background: '#081415',

@@ -5,7 +5,6 @@ import type {
   ThemeAttributeDef,
   UnitDTO,
 } from '@geo/contracts';
-import { GameButton } from '../../components/ui/index.js';
 import {
   formatAttributeValue,
   rarityMeta,
@@ -190,10 +189,6 @@ function CityView({ snapshot, city }: { snapshot: GameSnapshotResponse; city: Ci
 function UnitView({ snapshot, unit }: { snapshot: GameSnapshotResponse; unit: UnitDTO }) {
   const { theme, me, players } = snapshot;
   const selectEntity = useAppStore((s) => s.selectEntity);
-  const clearSelection = useAppStore((s) => s.clearSelection);
-  const setDrawerTab = useAppStore((s) => s.setDrawerTab);
-  const setOrderFocusUnitId = useAppStore((s) => s.setOrderFocusUnitId);
-  const setDrawerSnap = useAppStore((s) => s.setDrawerSnap);
   const color = factionColor(theme, unit.controllerPlayerId, players);
   const typeLabel = unitTypeLabel(theme, unit.type);
   const mine = unit.controllerPlayerId === me.player.id;
@@ -257,24 +252,6 @@ function UnitView({ snapshot, unit }: { snapshot: GameSnapshotResponse; unit: Un
                 : '位置未知'}
             </span>
           </div>
-        </div>
-      )}
-
-      {mine && (
-        <div className="order-cta">
-          <GameButton
-            theme={theme}
-            variant="primary"
-            block
-            onClick={() => {
-              clearSelection();
-              setOrderFocusUnitId(unit.id);
-              setDrawerTab('orders');
-              setDrawerSnap('full');
-            }}
-          >
-            {snapshot.turn.myOrder.confirmedAt ? '查看本回合指令' : '下达指令'}
-          </GameButton>
         </div>
       )}
 

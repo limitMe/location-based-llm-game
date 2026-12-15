@@ -67,7 +67,6 @@ try {
   await A.page.goto(gameUrl, { waitUntil: 'domcontentloaded' });
   await A.page.locator('.claim-candidate').first().waitFor({ timeout: 15000 });
   await A.page.getByRole('button', { name: '认领「曹操」' }).click();
-  await A.page.waitForSelector('.bottom-drawer', { timeout: 15000 });
   await A.page.waitForSelector('.maplibregl-canvas', { timeout: 15000 });
   await A.page.getByText('初平元年 · 春').first().waitFor({ timeout: 10000 });
   console.log('A: claimed via GPS and entered map');
@@ -91,17 +90,10 @@ try {
   await A.page.getByRole('heading', { name: '许昌' }).waitFor();
   await shot(A.page, '02-city-drawer.png');
 
-  // Select own unit -> "下达指令" only appears for own unit
+  // Select a stationed unit -> bottom drawer detail
   await A.page.locator('.bottom-drawer .entity-row', { hasText: '夏侯惇部' }).click();
-  await A.page.getByRole('button', { name: '下达指令' }).waitFor();
+  await A.page.getByRole('heading', { name: '夏侯惇部' }).waitFor();
   await shot(A.page, '03-unit-drawer.png');
-  await A.page.getByRole('button', { name: '下达指令' }).click();
-  await A.page.locator('.orders-panel').waitFor();
-  await A.page.getByRole('button', { name: '确认全部指令' }).waitFor();
-
-  // Back to overview
-  await A.page.getByRole('tab', { name: '世界' }).click();
-  await A.page.getByRole('heading', { name: '天下大势' }).waitFor();
 
   // Open device sheet and generate a pairing code
   await A.page.getByRole('button', { name: '可信设备' }).click();
@@ -123,7 +115,6 @@ try {
 
   await B.page.locator('#pairing-code').fill(pairingCode);
   await B.page.getByRole('button', { name: '绑定此浏览器' }).click();
-  await B.page.waitForSelector('.bottom-drawer', { timeout: 15000 });
   await B.page.waitForSelector('.maplibregl-canvas', { timeout: 15000 });
   await B.page.getByText('初平元年 · 春').first().waitFor();
   console.log('B: paired into the same player via one-time code');
@@ -159,7 +150,7 @@ try {
   // Close the sheet, reload A: the bound device is still recognized outside its fence
   await A.page.getByRole('button', { name: '关闭设备面板' }).click();
   await A.page.reload({ waitUntil: 'domcontentloaded' });
-  await A.page.waitForSelector('.bottom-drawer', { timeout: 15000 });
+  await A.page.waitForSelector('.maplibregl-canvas', { timeout: 15000 });
   await A.page.getByText('初平元年 · 春').first().waitFor({ timeout: 10000 });
   console.log('A: still recognized after reload');
   await shot(A.page, '09-primary-reloaded-still-bound.png');

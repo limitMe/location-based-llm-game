@@ -17,6 +17,7 @@ export function BoundGame({
   publicGame: PublicGameResponse;
 }) {
   const deviceSheetOpen = useAppStore((s) => s.deviceSheetOpen);
+  const selected = useAppStore((s) => s.selected);
   useGameEvents(gameId);
 
   const snapshotQuery = useQuery({
@@ -52,7 +53,7 @@ export function BoundGame({
   return (
     <div className="game-root">
       <MapShell snapshot={snapshot} />
-      <BottomDrawer snapshot={snapshot} />
+      {selected && <BottomDrawer snapshot={snapshot} />}
       {deviceSheetOpen && <DeviceSheet gameId={gameId} theme={snapshot.theme} />}
     </div>
   );
