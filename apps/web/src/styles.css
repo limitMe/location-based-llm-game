@@ -589,34 +589,8 @@ code {
   color: var(--c-muted);
 }
 
-.onboarding-message-wrap {
-  position: relative;
+.onboarding-panel-card {
   width: 100%;
-  max-width: 374px;
-  margin: 0 auto;
-}
-
-.onboarding-step-seal {
-  position: absolute;
-  z-index: 6;
-  top: 4px;
-  right: 4px;
-  width: 36px;
-  height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  border: 1.5px solid color-mix(in srgb, var(--c-accent) 55%, #fff);
-  background: color-mix(in srgb, var(--c-accent) 88%, #000);
-  color: #fff6ec;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  line-height: 1;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.38), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  pointer-events: none;
 }
 
 .claim-identity-panel {
@@ -648,7 +622,7 @@ code {
   line-height: 1.4;
 }
 
-.onboarding-message-card .claim-identity-hint {
+.onboarding-panel-card .claim-identity-hint {
   font-size: 12px;
   line-height: 1.6;
   color: var(--ui-ink-soft);
@@ -2129,7 +2103,7 @@ code {
     font-size: 28px;
   }
 
-  .ui-message-box-inline.onboarding-message-card .ui-message-body {
+  .onboarding-panel-card .ui-panel-body {
     gap: 8px;
   }
 }
@@ -2699,8 +2673,18 @@ code {
   --ui-ink: #2c1b0d;
   --ui-ink-soft: #6d5538;
   --ui-sheet-bg: #eddec4;
-  --ui-sheet-edge: rgba(112, 82, 48, 0.9);
+  --ui-sheet-edge: #8d7a65;
   --ui-sheet-ornament-h: 54px;
+  --ui-sheet-rail-color: #8d7a65;
+  /* Measured from the bottom edge of sheet-top.png (372px wide, border at x=7..8 / 363..364). */
+  --ui-sheet-rail-inset-left: 1.88172cqw;
+  --ui-sheet-rail-inset-right: 1.88172cqw;
+  --ui-sheet-rail-width-left: 0.53763cqw;
+  --ui-sheet-rail-width-right: 0.53763cqw;
+  --ui-sheet-rail-width-bottom: 0.53763cqw;
+  --ui-sheet-rail-top: 14.51613cqw;
+  --ui-panel-frame-bottom: 1.88172cqw;
+  --ui-panel-frame-radius: 9px;
   --ui-time-width: 184px;
   --ui-btn-overhang: 16px;
 }
@@ -2709,8 +2693,18 @@ code {
   --ui-ink: #e6eef2;
   --ui-ink-soft: #9dafbb;
   --ui-sheet-bg: #1e2733;
-  --ui-sheet-edge: rgba(86, 98, 114, 0.9);
+  --ui-sheet-edge: #4a5765;
   --ui-sheet-ornament-h: 66px;
+  --ui-sheet-rail-color: #4a5765;
+  /* Measured from the bottom edge of sheet-top.png (372px wide, left rail x=8..11, right rail x=361..365). */
+  --ui-sheet-rail-inset-left: 2.15054cqw;
+  --ui-sheet-rail-inset-right: 1.6129cqw;
+  --ui-sheet-rail-width-left: 1.07527cqw;
+  --ui-sheet-rail-width-right: 1.34409cqw;
+  --ui-sheet-rail-width-bottom: 1.07527cqw;
+  --ui-sheet-rail-top: 15.05376cqw;
+  --ui-panel-frame-bottom: 1.88172cqw;
+  --ui-panel-frame-radius: 9px;
   --ui-time-width: 202px;
   --ui-btn-overhang: 0px;
 }
@@ -3061,14 +3055,16 @@ button.ui-avatar-frame:focus-visible {
 .ui-message-title {
   position: absolute;
   z-index: 2;
-  top: 2.5%;
-  left: 26%;
-  right: 26%;
-  height: 14.5%;
+  /* Aligned to the inner plaque drawn in message-box.png (x≈114..260, y≈9..39). */
+  top: 3.8%;
+  left: 30.5%;
+  right: 30.5%;
+  height: 12.8%;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0;
+  padding: 0 4px;
   overflow: hidden;
   color: #f5e4c5;
   font-family: var(--font-display);
@@ -3084,6 +3080,9 @@ button.ui-avatar-frame:focus-visible {
 }
 
 .ui-kit-zombie-outbreak .ui-message-title {
+  /* The zombie plaque is wider (x≈96..276). */
+  left: 26%;
+  right: 26%;
   color: #eef4f7;
   font-family: var(--font-sans);
   font-size: 14.5px;
@@ -3117,15 +3116,16 @@ button.ui-avatar-frame:focus-visible {
 .ui-message-body {
   position: absolute;
   z-index: 2;
-  left: 9.8%;
-  right: 9.8%;
-  top: 20%;
-  height: 42%;
-  padding: 3px 9px 2px;
+  /* Aligned to the recessed text panel drawn in message-box.png (x≈33..340, y≈58..153). */
+  left: 8.8%;
+  right: 9.3%;
+  top: 24.6%;
+  height: 40%;
+  padding: 3px 8px 2px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.6;
   scrollbar-width: thin;
 }
 
@@ -3163,19 +3163,19 @@ button.ui-avatar-frame:focus-visible {
 }
 
 .ui-message-body .confirm-row strong {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .ui-message-body .confirm-row span {
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 13.5px;
+  line-height: 1.5;
 }
 
 .confirm-dialog-copy {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .ui-message-actions {
@@ -3206,85 +3206,142 @@ button.ui-avatar-frame:focus-visible {
   letter-spacing: 0.02em;
 }
 
-/* Inline message box: page-level panels that stretch vertically with content
-   while keeping the ornate frame corners at their native pixel size. */
-.ui-message-box.ui-message-box-inline {
+/* --------------------------------------------------------------------------
+   Panel: in-flow themed content surface (sheet texture + top ornament)
+   -------------------------------------------------------------------------- */
+
+.ui-panel {
+  position: relative;
   width: 100%;
   max-width: 374px;
   margin: 0 auto;
-  aspect-ratio: auto;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.26));
+}
+
+.ui-panel-surface {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: 54px 32px 36px;
+  border-radius: 16px;
+  container-type: inline-size;
+  background-color: var(--ui-sheet-bg);
+  background-image: var(--ui-panel-texture, none);
+  background-repeat: repeat;
+  background-size: 272px auto;
+  color: var(--ui-ink);
 }
 
-.ui-message-box.ui-message-box-inline::before {
+.ui-panel-surface::after {
   content: "";
   position: absolute;
-  inset: 0;
-  z-index: 0;
-  border: 1px solid transparent;
-  border-image-source: var(--ui-message-art);
-  border-image-slice: 52 48 32 48 fill;
-  border-image-width: 52px 48px 32px 48px;
-  border-image-outset: 0;
-  border-image-repeat: stretch;
-  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.42));
-  pointer-events: none;
-}
-
-.ui-message-box.ui-message-box-inline .ui-message-title {
-  top: 7px;
-  left: 25%;
-  right: 25%;
-  height: 36px;
-  font-size: 15px;
   z-index: 3;
+  pointer-events: none;
+  top: var(--ui-sheet-rail-top);
+  left: var(--ui-sheet-rail-inset-left);
+  right: var(--ui-sheet-rail-inset-right);
+  bottom: var(--ui-panel-frame-bottom);
+  border-left: var(--ui-sheet-rail-width-left) solid var(--ui-sheet-rail-color);
+  border-right: var(--ui-sheet-rail-width-right) solid var(--ui-sheet-rail-color);
+  border-bottom: var(--ui-sheet-rail-width-bottom) solid var(--ui-sheet-rail-color);
+  border-radius: 0 0 var(--ui-panel-frame-radius) var(--ui-panel-frame-radius);
 }
 
-.ui-message-box.ui-message-box-inline .ui-message-body {
-  position: relative;
-  left: auto;
-  right: auto;
-  top: auto;
+.ui-panel-top-img {
+  display: block;
+  width: 100%;
   height: auto;
-  padding: 0;
-  overflow: visible;
-  overscroll-behavior: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ui-panel-header {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: -4px;
+  padding: 0 18px 10px;
+}
+
+.ui-panel-eyebrow {
+  margin: 0;
+  color: var(--c-accent);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.ui-panel-title-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ui-panel-step {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--c-accent) 50%, transparent);
+  background: color-mix(in srgb, var(--c-accent) 13%, transparent);
+  color: var(--c-accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+}
+
+.ui-panel-title {
+  margin: 0;
+  color: var(--ui-ink);
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+}
+
+.ui-kit-zombie-outbreak .ui-panel-title {
+  font-family: var(--font-sans);
+  letter-spacing: 0.03em;
+}
+
+.ui-panel-body {
+  position: relative;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  z-index: 2;
+  padding: 0 18px 18px;
+  color: var(--ui-ink);
 }
 
-.ui-message-box.ui-message-box-inline .ui-message-actions {
-  position: relative;
-  left: auto;
-  right: auto;
-  top: auto;
-  height: auto;
-  margin-top: 2px;
-  padding-bottom: var(--ui-btn-overhang, 0px);
-}
-
-.ui-message-box-inline.onboarding-message-card p {
+.onboarding-panel-card p {
   margin: 0;
   font-size: 13px;
   line-height: 1.7;
   color: inherit;
 }
 
-.ui-message-box-inline.onboarding-message-card p.card-hint {
+.onboarding-panel-card p.card-hint {
   font-size: 11.5px;
   line-height: 1.6;
   color: var(--ui-ink-soft);
 }
 
-.ui-message-box-inline.onboarding-message-card .claim-identity-panel {
+.onboarding-panel-card .claim-identity-panel {
   margin-top: 2px;
 }
 
-.ui-message-box-inline.onboarding-message-card .pairing-form {
+.onboarding-panel-card .pairing-form {
   margin-top: 2px;
 }
 
@@ -3324,6 +3381,7 @@ button.ui-avatar-frame:focus-visible {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  container-type: inline-size;
   background-color: var(--ui-sheet-bg);
   background-image: var(--ui-sheet-texture, none);
   background-repeat: repeat;
@@ -3334,12 +3392,14 @@ button.ui-avatar-frame:focus-visible {
 .ui-sheet-surface::after {
   content: "";
   position: absolute;
-  inset: var(--ui-sheet-ornament-h) 0 0 0;
   z-index: 3;
   pointer-events: none;
-  box-shadow:
-    inset 3px 0 0 var(--ui-sheet-edge),
-    inset -3px 0 0 var(--ui-sheet-edge);
+  top: var(--ui-sheet-rail-top);
+  left: var(--ui-sheet-rail-inset-left);
+  right: var(--ui-sheet-rail-inset-right);
+  bottom: 0;
+  border-left: var(--ui-sheet-rail-width-left) solid var(--ui-sheet-rail-color);
+  border-right: var(--ui-sheet-rail-width-right) solid var(--ui-sheet-rail-color);
 }
 
 .ui-sheet-top-img {
@@ -3706,7 +3766,7 @@ button.ui-avatar-frame:focus-visible {
 }
 
 .bottom-drawer.ui-sheet-surface::after {
-  inset: var(--ui-sheet-ornament-h) 0 0 0;
+  top: var(--ui-sheet-rail-top);
 }
 
 .bottom-drawer .drawer-handle {
@@ -3786,15 +3846,15 @@ button.ui-avatar-frame:focus-visible {
   padding-bottom: var(--ui-btn-overhang, 0px);
 }
 
-.onboarding-message-card .game-btn-block,
-.onboarding-message-card .game-btn + .game-btn {
+.onboarding-panel-card .game-btn-block,
+.onboarding-panel-card .game-btn + .game-btn {
   width: 100%;
 }
 
 /* Add subtle themed separation for modal confirmation text */
 .ui-message-overlay .inline-alert {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 @keyframes msgPop {
