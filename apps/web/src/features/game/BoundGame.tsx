@@ -53,7 +53,7 @@ export function BoundGame({
     <div className="game-root">
       <MapShell snapshot={snapshot} />
       <BottomDrawer snapshot={snapshot} />
-      {deviceSheetOpen && <DeviceSheet gameId={gameId} />}
+      {deviceSheetOpen && <DeviceSheet gameId={gameId} theme={snapshot.theme} />}
     </div>
   );
 }

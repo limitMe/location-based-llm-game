@@ -1,4 +1,5 @@
 import type { GameSnapshotResponse } from '@geo/contracts';
+import { AvatarFrame } from '../../components/ui/index.js';
 import { formatAttributeValue } from '../../lib/format.js';
 import { useAppStore } from '../../store.js';
 import { factionColor } from '../../theme.js';
@@ -14,9 +15,12 @@ export function WorldOverview({ snapshot }: { snapshot: GameSnapshotResponse }) 
   return (
     <div className="overview">
       <section className="me-card" style={{ ['--faction' as string]: playerColor }}>
-        <div className="me-avatar" aria-hidden="true">
-          {Array.from(me.player.name)[0] ?? '·'}
-        </div>
+        <AvatarFrame
+          theme={theme}
+          name={me.player.name}
+          rankTitle={me.player.rankTitle}
+          size={64}
+        />
         <div className="me-info">
           <div className="me-name-row">
             <h2>{me.player.name}</h2>

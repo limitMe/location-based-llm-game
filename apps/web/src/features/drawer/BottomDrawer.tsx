@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { GameSnapshotResponse } from '@geo/contracts';
+import { uiAssetsForTheme, uiKitForTheme } from '../../components/ui/index.js';
 import { HistoryPanel } from '../history/HistoryPanel.js';
 import { OrdersPanel } from '../orders/OrdersPanel.js';
 import { useAppStore, type DrawerSnap, type DrawerTab } from '../../store.js';
@@ -16,15 +17,21 @@ interface BottomDrawerProps {
   snapshot: GameSnapshotResponse;
 }
 
-const PEEK_VISIBLE_PX = 98;
+function peekVisiblePx(kit: 'three-kingdoms' | 'zombie-outbreak'): number {
+  return kit === 'three-kingdoms' ? 126 : 132;
+}
 
 function computeDrawerHeight(): number {
   const vh = typeof window === 'undefined' ? 800 : window.innerHeight;
-  return Math.max(320, Math.min(Math.round(vh * 0.86), vh - 44));
+  // Keep the themed map HUD (avatar + time + quick actions) visible above the
+  // drawer even when fully expanded.
+  return Math.max(320, Math.min(Math.round(vh * 0.86), vh - 160));
 }
 
 export function BottomDrawer({ snapshot }: BottomDrawerProps) {
   const { theme } = snapshot;
+  const kit = uiKitForTheme(theme);
+  const assets = uiAssetsForTheme(theme);
   const snap = useAppStore((s) => s.drawerSnap);
   const selected = useAppStore((s) => s.selected);
   const drawerTab = useAppStore((s) => s.drawerTab);
@@ -57,9 +64,9 @@ export function BottomDrawer({ snapshot }: BottomDrawerProps) {
     () => ({
       full: 0,
       half: Math.round(height * 0.5),
-      peek: Math.max(0, height - PEEK_VISIBLE_PX),
+      peek: Math.max(0, height - peekVisiblePx(kit)),
     }),
-    [height],
+    [height, kit],
   );
 
   // Reset scrolling when switching entities, tabs or returning to the overview.
@@ -156,13 +163,21 @@ export function BottomDrawer({ snapshot }: BottomDrawerProps) {
 
   return (
     <section
-      className={`bottom-drawer ${dragOffset !== null ? 'is-dragging' : ''} snap-${snap}`}
+      className={`bottom-drawer ui-sheet-surface ui-kit-${kit} ${dragOffset !== null ? 'is-dragging' : ''} snap-${snap}`}
       style={{
         height,
         transform: `translate3d(0, ${offset}px, 0)`,
+        ['--ui-sheet-texture' as string]: `url(${assets.sheetTexture})`,
       }}
       aria-label={`${theme.terms.world}信息面板`}
     >
+      <img
+        className="ui-sheet-top-img"
+        src={assets.sheetTop}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+      />
       <div
         className="drawer-handle"
         role="button"

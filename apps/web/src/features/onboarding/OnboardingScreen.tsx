@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, type PlayerDTO, type PublicGameResponse } from '@geo/contracts';
 import { Spinner } from '../../components/Screens.js';
+import { GameButton } from '../../components/ui/index.js';
 import { api, describeError, newIdempotencyKey } from '../../lib/api.js';
 import { formatPairingInput, pairingDigits } from '../../lib/format.js';
 import { applyBindingSuccess } from '../../session.js';
@@ -304,9 +305,10 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
                   );
                 })}
               </div>
-              <button
-                type="button"
-                className="btn btn-primary btn-block"
+              <GameButton
+                theme={theme}
+                variant="primary"
+                block
                 disabled={busy || !selectedPlayer}
                 onClick={() => void handleConfirmClaim()}
               >
@@ -319,13 +321,14 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
                 ) : (
                   '请先选择一个身份'
                 )}
-              </button>
+              </GameButton>
             </div>
           )}
 
-          <button
-            type="button"
-            className={`btn btn-block ${hasCandidates ? 'btn-secondary' : 'btn-primary'}`}
+          <GameButton
+            theme={theme}
+            variant={hasCandidates ? 'secondary' : 'primary'}
+            block
             disabled={busy}
             onClick={() => void handleLocateClaim()}
           >
@@ -336,7 +339,7 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
             ) : (
               locateLabel
             )}
-          </button>
+          </GameButton>
         </section>
 
         <div className="onboarding-divider">
@@ -375,9 +378,11 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
                 {pairMessage}
               </p>
             )}
-            <button
+            <GameButton
+              theme={theme}
               type="submit"
-              className="btn btn-secondary btn-block"
+              variant="secondary"
+              block
               disabled={pairingDigits(codeInput).length !== 8 || busy}
             >
               {redeeming ? (
@@ -387,7 +392,7 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
               ) : (
                 '绑定此浏览器'
               )}
-            </button>
+            </GameButton>
           </form>
         </section>
 

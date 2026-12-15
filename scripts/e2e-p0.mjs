@@ -100,7 +100,7 @@ try {
   await A.page.getByRole('button', { name: '确认全部指令' }).waitFor();
 
   // Back to overview
-  await A.page.getByRole('button', { name: '返回概览' }).click();
+  await A.page.getByRole('tab', { name: '世界' }).click();
   await A.page.getByRole('heading', { name: '天下大势' }).waitFor();
 
   // Open device sheet and generate a pairing code
@@ -142,7 +142,7 @@ try {
   // Revoke the second device from A
   const secondRow = A.page.locator('.device-row').filter({ hasNotText: '当前设备' });
   await secondRow.getByRole('button', { name: '撤销' }).click();
-  await secondRow.getByRole('button', { name: '确认撤销' }).click();
+  await A.page.getByRole('dialog', { name: '撤销这台设备？' }).getByRole('button', { name: '确认撤销' }).click();
   await A.page.waitForFunction(
     () => document.querySelectorAll('.device-row').length === 1,
     undefined,

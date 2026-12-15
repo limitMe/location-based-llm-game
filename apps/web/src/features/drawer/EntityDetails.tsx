@@ -5,6 +5,7 @@ import type {
   ThemeAttributeDef,
   UnitDTO,
 } from '@geo/contracts';
+import { GameButton } from '../../components/ui/index.js';
 import {
   formatAttributeValue,
   rarityMeta,
@@ -261,9 +262,10 @@ function UnitView({ snapshot, unit }: { snapshot: GameSnapshotResponse; unit: Un
 
       {mine && (
         <div className="order-cta">
-          <button
-            type="button"
-            className="btn btn-primary btn-block"
+          <GameButton
+            theme={theme}
+            variant="primary"
+            block
             onClick={() => {
               clearSelection();
               setOrderFocusUnitId(unit.id);
@@ -272,7 +274,7 @@ function UnitView({ snapshot, unit }: { snapshot: GameSnapshotResponse; unit: Un
             }}
           >
             {snapshot.turn.myOrder.confirmedAt ? '查看本回合指令' : '下达指令'}
-          </button>
+          </GameButton>
         </div>
       )}
 

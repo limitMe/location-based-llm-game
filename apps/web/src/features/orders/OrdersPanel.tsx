@@ -8,6 +8,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, type DraftOrder, type GameSnapshotResponse, type MyOrderState } from '@geo/contracts';
 import { Spinner } from '../../components/Screens.js';
+import { GameButton, MessageBox } from '../../components/ui/index.js';
 import { api, describeError, newIdempotencyKey } from '../../lib/api.js';
 import { formatCountdownLong, unitTypeLabel } from '../../lib/format.js';
 import { serverNow, useAppStore } from '../../store.js';
@@ -548,9 +549,10 @@ export function OrdersPanel({ snapshot, gameId }: { snapshot: GameSnapshotRespon
         )}
 
         <div className="order-action-buttons">
-          <button
-            type="button"
-            className="btn btn-ghost"
+          <GameButton
+            theme={theme}
+            variant="secondary"
+            block
             onClick={() => void handleStandby()}
             disabled={!canEdit || busy !== null || saving || confirmedAt !== null}
           >
@@ -561,10 +563,11 @@ export function OrdersPanel({ snapshot, gameId }: { snapshot: GameSnapshotRespon
             ) : (
               '本回合待命'
             )}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
+          </GameButton>
+          <GameButton
+            theme={theme}
+            variant="primary"
+            block
             onClick={() => setShowConfirmDialog(true)}
             disabled={!canEdit || busy !== null || saving || confirmedAt !== null || !hasOrders}
           >
@@ -575,7 +578,7 @@ export function OrdersPanel({ snapshot, gameId }: { snapshot: GameSnapshotRespon
             ) : (
               '确认全部指令'
             )}
-          </button>
+          </GameButton>
         </div>
         {!hasOrders && canEdit && (
           <p className="order-hint">
@@ -588,48 +591,41 @@ export function OrdersPanel({ snapshot, gameId }: { snapshot: GameSnapshotRespon
       </section>
 
       {showConfirmDialog && (
-        <div
-          className="confirm-overlay"
-          role="presentation"
-          onClick={() => setShowConfirmDialog(false)}
+        <MessageBox
+          theme={theme}
+          title="确认全部指令？"
+          onClose={() => setShowConfirmDialog(false)}
+          closeLabel="返回修改"
+          buttons={[
+            {
+              label: busy === 'confirm' ? '正在确认…' : '确认并锁定',
+              variant: 'primary',
+              loading: busy === 'confirm',
+              disabled: busy !== null,
+              onClick: () => void handleConfirmOrders(),
+            },
+            {
+              label: '返回修改',
+              variant: 'danger',
+              disabled: busy !== null,
+              onClick: () => setShowConfirmDialog(false),
+            },
+          ]}
         >
-          <div
-            className="confirm-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="confirm-orders-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <p className="sheet-eyebrow">LOCK ORDERS</p>
-            <h3 id="confirm-orders-title">确认全部指令？</h3>
-            <div className="confirm-summary">
-              {ownUnits
-                .filter((unit) => (texts[unit.id] ?? '').trim().length > 0)
-                .map((unit) => (
-                  <div key={unit.id} className="confirm-row">
-                    <strong>{unit.name}</strong>
-                    <span>{(texts[unit.id] ?? '').trim()}</span>
-                  </div>
-                ))}
-            </div>
-            <p className="inline-alert">
-              确认后本回合指令立即锁定、不可撤回。若你是首位提交含指令确认的玩家，将开启现实倒计时并锁定所有人的确认；
-              其他玩家确认完毕或倒计时结束后，服务端会一次性裁决所有已确认指令。
-            </p>
-            <div className="confirm-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowConfirmDialog(false)}
-              >
-                返回修改
-              </button>
-              <button type="button" className="btn btn-primary" onClick={() => void handleConfirmOrders()}>
-                确认并锁定
-              </button>
-            </div>
+          <div className="confirm-summary">
+            {ownUnits
+              .filter((unit) => (texts[unit.id] ?? '').trim().length > 0)
+              .map((unit) => (
+                <div key={unit.id} className="confirm-row">
+                  <strong>{unit.name}</strong>
+                  <span>{(texts[unit.id] ?? '').trim()}</span>
+                </div>
+              ))}
           </div>
-        </div>
+          <p className="confirm-dialog-copy">
+            确认后立即锁定、不可撤回；全员确认或倒计时结束后统一裁决。
+          </p>
+        </MessageBox>
       )}
     </div>
   );

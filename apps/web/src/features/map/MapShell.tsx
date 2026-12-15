@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import type { GameSnapshotResponse, UnitDTO } from '@geo/contracts';
+import { AvatarFrame, GameButton, TimeFrame, uiKitForTheme } from '../../components/ui/index.js';
 import { connectionLabel, phaseLabel } from '../../lib/format.js';
 import { useAppStore } from '../../store.js';
 import { factionColor } from '../../theme.js';
@@ -120,7 +121,7 @@ export function MapShell({ snapshot }: MapShellProps) {
     for (const point of points) bounds.extend(point);
     const drawerSpace = Math.min(360, Math.round(window.innerHeight * 0.42));
     map.fitBounds(bounds, {
-      padding: { top: 150, bottom: drawerSpace, left: 68, right: 68 },
+      padding: { top: 168, bottom: drawerSpace, left: 68, right: 68 },
       maxZoom: 13.2,
       duration: 0,
     });
@@ -246,6 +247,13 @@ export function MapShell({ snapshot }: MapShellProps) {
     [],
   );
 
+  const handleOpenOverview = useCallback(() => {
+    const state = useAppStore.getState();
+    state.clearSelection();
+    state.setDrawerTab('overview');
+    state.setDrawerSnap(state.drawerSnap === 'full' ? 'full' : 'half');
+  }, []);
+
   const handleRecenter = useCallback(async () => {
     if (locating) return;
     setLocating(true);
@@ -278,71 +286,74 @@ export function MapShell({ snapshot }: MapShellProps) {
   }, [locating, setLastFix, showLocMessage]);
 
   const myColor = factionColor(theme, me.player.id, snapshot.players);
+  const kit = uiKitForTheme(theme);
 
   return (
-    <div className={`map-layer skin-${theme.map.skin}`}>
+    <div className={`map-layer skin-${theme.map.skin} ui-kit-${kit}`}>
       <div className="map-container" ref={containerRef} aria-label="游戏地图" />
       <div className="map-vignette" aria-hidden="true" />
 
-      <header className="map-topbar">
-        <div className="topbar-row">
-          <div className="time-pill">
-            <span className="time-pill-kicker">{theme.terms.gameTime}</span>
-            <strong className="time-pill-value">{game.gameTimeLabel}</strong>
-            <span className="time-pill-sub">
-              {theme.terms.turn} {game.turnNumber} · {phaseLabel(game.phase)}
-            </span>
+      <header className="map-hud">
+        <div className="map-hud-row">
+          <div className="map-hud-left">
+            <AvatarFrame
+              theme={theme}
+              name={me.player.name}
+              rankTitle={me.player.rankTitle}
+              onClick={handleOpenOverview}
+            />
+            <div className="map-avatar-plate">
+              <strong>{me.player.name}</strong>
+              <span>
+                <i className="faction-dot" style={{ background: myColor }} aria-hidden="true" />
+                {me.player.rankTitle || theme.terms.player}
+              </span>
+            </div>
           </div>
-          <div className="topbar-actions">
-            <button
-              type="button"
-              className="round-btn"
-              onClick={() => void handleRecenter()}
-              aria-label="回到我的位置"
-              title="回到我的位置"
-              disabled={locating}
-            >
-              {locating ? (
-                <span className="spinner spinner-small" aria-hidden="true" />
-              ) : (
-                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                  <circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-                  <circle cx="12" cy="12" r="2.2" fill="currentColor" />
-                  <path
-                    d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              )}
-            </button>
-            <button
-              type="button"
-              className="round-btn round-btn-text"
-              onClick={() => useAppStore.getState().setDeviceSheetOpen(true)}
-              aria-label="可信设备"
-            >
-              设备
-            </button>
+
+          <div className="map-hud-right">
+            <TimeFrame
+              theme={theme}
+              label={game.gameTimeLabel}
+              title={`${theme.terms.gameTime}：${game.gameTimeLabel}`}
+            />
+            <div className="map-turn-meta">
+              <span>
+                {theme.terms.turn} {game.turnNumber} · {phaseLabel(game.phase)}
+              </span>
+              <span className="map-conn">
+                <span className={`conn-dot conn-${connection}`} aria-hidden="true" />
+                {connectionLabel(connection)}
+              </span>
+            </div>
+            <div className="map-hud-actions">
+              <GameButton
+                theme={theme}
+                variant="primary"
+                size="sm"
+                onClick={() => void handleRecenter()}
+                aria-label="回到我的位置"
+                title="回到我的位置"
+                disabled={locating}
+              >
+                {locating ? <span className="spinner spinner-small" aria-hidden="true" /> : '定位'}
+              </GameButton>
+              <GameButton
+                theme={theme}
+                variant="secondary"
+                size="sm"
+                onClick={() => useAppStore.getState().setDeviceSheetOpen(true)}
+                aria-label="可信设备"
+              >
+                设备
+              </GameButton>
+            </div>
+            {locMessage && (
+              <div className="loc-toast" role="status">
+                {locMessage}
+              </div>
+            )}
           </div>
-        </div>
-        <div className="topbar-status">
-          <span className={`conn-dot conn-${connection}`} aria-hidden="true" />
-          <span>{connectionLabel(connection)}</span>
-          <span className="dot-sep" aria-hidden="true">
-            ·
-          </span>
-          <span className="me-pill">
-            <span className="faction-dot" style={{ background: myColor }} aria-hidden="true" />
-            {me.player.name}
-            {me.player.rankTitle ? ` · ${me.player.rankTitle}` : ''}
-          </span>
-          {locMessage && (
-            <span className="loc-toast" role="status">
-              {locMessage}
-            </span>
-          )}
         </div>
       </header>
 

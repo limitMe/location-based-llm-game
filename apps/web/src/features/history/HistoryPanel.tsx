@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { GameSnapshotResponse, HistoryEntryDTO, OrderResult } from '@geo/contracts';
 import { Spinner } from '../../components/Screens.js';
+import { GameButton } from '../../components/ui/index.js';
 import { api, describeError } from '../../lib/api.js';
 import { formatDateTime, verdictMeta } from '../../lib/format.js';
 
@@ -133,20 +134,23 @@ export function HistoryPanel({ snapshot, gameId }: { snapshot: GameSnapshotRespo
         )}
 
         {nextBefore !== null && (
-          <button
-            type="button"
-            className="btn btn-secondary btn-block"
-            onClick={() => void loadOlder()}
-            disabled={loading}
-          >
-            {loading ? (
-              <>
-                <Spinner small /> 正在读取更早历史…
-              </>
-            ) : (
-              '加载更早历史'
-            )}
-          </button>
+          <div className="history-more-actions">
+            <GameButton
+              theme={snapshot.theme}
+              variant="secondary"
+              block
+              onClick={() => void loadOlder()}
+              disabled={loading}
+            >
+              {loading ? (
+                <>
+                  <Spinner small /> 正在读取更早历史…
+                </>
+              ) : (
+                '加载更早历史'
+              )}
+            </GameButton>
+          </div>
         )}
       </section>
     </div>
