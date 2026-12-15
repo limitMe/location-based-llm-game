@@ -160,6 +160,7 @@ describe('P0 seeding, migrations and schema invariants', () => {
       '0001_history_immutable.sql',
       '0002_p1_turn_engine.sql',
       '0003_relax_claim_accuracy.sql',
+      '0004_p2_model_provider.sql',
     ]);
 
     const input = demoClone();

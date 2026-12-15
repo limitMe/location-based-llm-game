@@ -18,6 +18,8 @@ describe('database migrations', () => {
       '0000_init.sql',
       '0001_history_immutable.sql',
       '0002_p1_turn_engine.sql',
+      '0003_relax_claim_accuracy.sql',
+      '0004_p2_model_provider.sql',
     ]);
     const handle = await createPgliteDatabase();
     handles.push(handle);
@@ -38,6 +40,8 @@ describe('database migrations', () => {
       'turn_orders',
       'turn_participants',
       'turn_resolutions',
+      'model_profiles',
+      'model_secrets',
       'resolution_attempts',
       'devices',
       'device_bindings',
@@ -55,6 +59,8 @@ describe('database migrations', () => {
       '0000_init.sql',
       '0001_history_immutable.sql',
       '0002_p1_turn_engine.sql',
+      '0003_relax_claim_accuracy.sql',
+      '0004_p2_model_provider.sql',
     ]);
   });
 

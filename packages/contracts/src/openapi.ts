@@ -26,6 +26,7 @@ import {
   SnapshotQuerySchema,
 } from './game.js';
 import { IsoDateTimeSchema, UuidSchema } from './primitives.js';
+import { GameModelResponseSchema } from './model.js';
 
 const registry = new OpenAPIRegistry();
 
@@ -169,6 +170,20 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
+  path: '/api/v1/games/{gameId}/model',
+  tags: ['state'],
+  summary: 'Redacted model profile metadata and token/cost usage metrics',
+  request: { params: GameIdParams },
+  responses: {
+    200: { description: 'Model profile summary and usage metrics', content: json(GameModelResponseSchema) },
+    401: problem('Missing, expired or revoked session'),
+    403: problem('Device is not bound to a player'),
+    404: problem('Game not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
   path: '/api/v1/games/{gameId}/events',
   tags: ['state'],
   summary: 'SSE stream. Carries only event notifications, never order text.',
@@ -301,6 +316,7 @@ registry.registerPath({
 const AUTH_PATHS = [
   ['post', '/api/v1/games/{gameId}/claim'],
   ['get', '/api/v1/games/{gameId}/state'],
+  ['get', '/api/v1/games/{gameId}/model'],
   ['get', '/api/v1/games/{gameId}/events'],
   ['put', '/api/v1/games/{gameId}/turns/{turn}/orders/me'],
   ['post', '/api/v1/games/{gameId}/turns/{turn}/orders/me/confirm'],
@@ -318,7 +334,7 @@ export function generateOpenApiDocument(): Record<string, unknown> {
       title: 'Location-based LLM Game API',
       version: '0.1.0',
       description:
-        'P0–P1 surface: device identity, geofence claim, trusted device pairing/revocation, turn drafts and confirmations, state snapshot and SSE notifications.',
+        'P0–P2 surface: device identity, geofence claim, trusted device pairing/revocation, turn drafts and confirmations, state snapshot, redacted model profile and usage metrics, and SSE notifications.',
     },
     servers: [{ url: '/', description: 'Same-origin deployment' }],
   });

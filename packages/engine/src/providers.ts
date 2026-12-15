@@ -8,8 +8,13 @@ export interface ModelProfile {
   id: string;
   provider: string;
   model: string;
+  baseUrl?: string;
   params: Record<string, unknown>;
   timeoutSeconds?: number;
+  /** Server-side secret reference (e.g. env:OPENAI_API_KEY or vault:openai). */
+  secretRef?: string | null;
+  /** Resolved API key. Only held in memory and never persisted or logged. */
+  apiKey?: string;
 }
 
 export interface GenerateStructuredRequest {
@@ -17,6 +22,8 @@ export interface GenerateStructuredRequest {
   schemaName: string;
   schema: Record<string, unknown>;
   profile: ModelProfile;
+  /** Pre-rendered chat prompt (L0–L2 system, L3–L4 + repair user). */
+  prompt?: { system: string; user: string; fullPrompt: string };
   repair?: {
     previousOutput: string;
     errors: EngineIssue[];
@@ -31,6 +38,9 @@ export interface StructuredGenerationResult {
   tokenUsage: Record<string, unknown> | null;
   providerRequestId: string;
   durationMs: number;
+  parseError?: string;
+  structuredOutputMode?: string;
+  httpStatus?: number;
 }
 
 export interface ModelProvider {
@@ -224,10 +234,15 @@ export class FakeModelProvider implements ModelProvider {
       rawText,
       parsed,
       tokenUsage: {
-        inputChars,
-        outputChars,
+        inputTokens: Math.ceil(inputChars / 4),
+        outputTokens: Math.ceil(outputChars / 4),
+        totalTokens: Math.ceil(inputChars / 4) + Math.ceil(outputChars / 4),
         estimatedInputTokens: Math.ceil(inputChars / 4),
         estimatedOutputTokens: Math.ceil(outputChars / 4),
+        inputChars,
+        outputChars,
+        estimatedCostUsd: 0,
+        estimated: true,
       },
       providerRequestId: `fake-${uuidv7()}`,
       durationMs,

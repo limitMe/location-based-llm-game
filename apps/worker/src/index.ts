@@ -43,7 +43,13 @@ async function main(): Promise<void> {
   });
   await queue.start();
   const workers = await queue.startWorkers(
-    { db: database.db, themes },
+    {
+      db: database.db,
+      themes,
+      onAttempt: (event) => {
+        console.log(JSON.stringify(event));
+      },
+    },
     { reconcileMs: intEnv(process.env.WORKER_RECONCILE_MS, 10_000, 'WORKER_RECONCILE_MS') },
   );
   console.log(`[worker] pg-boss worker ready (driver=${database.driver})`);

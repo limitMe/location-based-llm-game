@@ -14,7 +14,14 @@ import {
   z,
 } from '@geo/contracts';
 import { normalizePairingCode } from '@geo/core';
-import { dispatchJobs, type JobDispatcher } from '@geo/engine';
+import {
+  createSecretResolver,
+  dispatchJobs,
+  getDailyUsageMetrics,
+  getGameUsageMetrics,
+  resolveModelProfile,
+  type JobDispatcher,
+} from '@geo/engine';
 import {
   deviceBindings,
   devices,
@@ -331,6 +338,54 @@ export function registerRoutes(app: FastifyInstance, ctx: RouteContext): void {
       await dispatchOrLog(dispatcher, result.jobs, request.log);
       reply.header('Cache-Control', 'no-store');
       return sendOutcome(reply, result);
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Redacted model profile + token/cost metrics (never returns secret values)
+  // -------------------------------------------------------------------------
+  app.get(
+    '/api/v1/games/:gameId/model',
+    { preHandler: [auth.authenticate, auth.requireBound] },
+    async (request, reply) => {
+      const { gameId } = parseInput(GameParamsSchema, request.params);
+      const [game] = await db.select().from(games).where(eq(games.id, gameId)).limit(1);
+      if (!game) throw new AppError('GAME_NOT_FOUND');
+      const secrets = createSecretResolver({
+        db,
+        env: process.env,
+        masterKey: process.env.MODEL_SECRET_KEY,
+      });
+      let resolved;
+      try {
+        resolved = await resolveModelProfile(db, game.config.modelProfileId, secrets);
+      } catch (error) {
+        throw new AppError(
+          'INTERNAL_ERROR',
+          error instanceof Error ? error.message : '模型配置不可用',
+        );
+      }
+      const metrics = await getGameUsageMetrics(db, gameId);
+      const dailyUsage = await getDailyUsageMetrics(db, { gameId, sinceDays: 14 });
+      const s = resolved.summary;
+      return reply.header('Cache-Control', 'no-store').send({
+        profile: {
+          id: s.id,
+          name: s.name,
+          provider: s.provider,
+          baseUrl: s.baseUrl,
+          model: s.model,
+          timeoutSeconds: s.timeoutSeconds,
+          params: s.params,
+          secretRef: s.secretRef,
+          secretSource: s.secretSource,
+          secretConfigured: s.secretConfigured,
+          enabled: s.enabled,
+        },
+        metrics,
+        dailyUsage,
+        serverTime: new Date().toISOString(),
+      });
     },
   );
 

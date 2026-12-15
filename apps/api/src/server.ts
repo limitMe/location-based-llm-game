@@ -31,7 +31,11 @@ async function main(): Promise<void> {
     let workers: { stop(): Promise<void> } | null = null;
     if (runInlineWorker) {
       workers = await queue.startWorkers(
-        { db: database.db, themes: defaultThemeRegistry },
+        {
+          db: database.db,
+          themes: defaultThemeRegistry,
+          onAttempt: (event) => app.log.info(event, 'model.attempt'),
+        },
         { reconcileMs: 10_000 },
       );
     }

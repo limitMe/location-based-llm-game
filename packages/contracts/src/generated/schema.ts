@@ -470,6 +470,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{gameId}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Redacted model profile metadata and token/cost usage metrics */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    gameId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Model profile summary and usage metrics */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameModelResponse"];
+                    };
+                };
+                /** @description Missing, expired or revoked session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Device is not bound to a player */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Game not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games/{gameId}/events": {
         parameters: {
             query?: never;
@@ -1517,6 +1582,52 @@ export interface components {
             currentState: components["schemas"]["CurrentState"];
             history: components["schemas"]["SnapshotHistory"];
             turn: components["schemas"]["TurnSnapshot"];
+        };
+        ModelProfileSummary: {
+            id: string;
+            name: string;
+            provider: string;
+            baseUrl: string | null;
+            model: string;
+            timeoutSeconds: number;
+            params: {
+                [key: string]: unknown;
+            };
+            secretRef: string | null;
+            /** @enum {string} */
+            secretSource: "env" | "vault" | "none";
+            secretConfigured: boolean;
+            enabled: boolean;
+        };
+        UsageMetrics: {
+            attempts: number;
+            repairAttempts: number;
+            resolutionsSucceeded: number;
+            resolutionsFailed: number;
+            inputTokens: number;
+            outputTokens: number;
+            totalTokens: number;
+            estimatedCostUsd: number | null;
+            avgDurationMs: number | null;
+        };
+        DailyUsageMetrics: {
+            day: string;
+            attempts: number;
+            inputTokens: number;
+            outputTokens: number;
+            totalTokens: number;
+            estimatedCostUsd: number | null;
+        };
+        GameModelResponse: {
+            profile: components["schemas"]["ModelProfileSummary"];
+            metrics: components["schemas"]["UsageMetrics"];
+            dailyUsage: components["schemas"]["DailyUsageMetrics"][];
+            /**
+             * Format: date-time
+             * @description ISO-8601 timestamp with timezone.
+             * @example 2026-12-15T08:00:00.000Z
+             */
+            serverTime: string;
         };
         OrderDraftResponse: {
             turnNumber: number;

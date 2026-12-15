@@ -8,19 +8,57 @@ import {
   type AppDb,
 } from '@geo/db';
 import type { ThemeRegistry } from '@geo/themes';
-import { buildPromptSections, getProposalJsonSchema, PLATFORM_PROMPT_VERSION } from './context.js';
+import {
+  buildChatPrompt,
+  buildPromptSections,
+  getProposalJsonSchema,
+  PLATFORM_PROMPT_VERSION,
+} from './context.js';
 import { insertOutboxEvent } from './outbox.js';
-import { FakeModelProvider, type ModelProfile, type ModelProvider } from './providers.js';
+import {
+  createProviderForProfile,
+  resolveModelProfile,
+  sanitizeProfileParams,
+  type ResolvedModelProfile,
+} from './profiles.js';
+import type { ModelProfile, ModelProvider } from './providers.js';
 import { applyReductionToDb, reduceTurn } from './reducer.js';
+import { createSecretResolver, type SecretResolver } from './secrets.js';
 import { createSealedResolution } from './snapshot.js';
 import type { EngineIssue, TurnInputSnapshot } from './types.js';
 import { validateProposal } from './validation.js';
+
+export interface AttemptMetricEvent {
+  type: 'model.attempt';
+  gameId: string;
+  turnNumber: number;
+  resolutionId: string;
+  attemptNumber: number;
+  repairRound: number;
+  provider: string;
+  model: string;
+  profileId: string;
+  status: 'accepted' | 'rejected' | 'provider_error';
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+  estimatedCostUsd: number | null;
+  durationMs: number | null;
+  providerRequestId: string | null;
+  validationErrorCount: number;
+  structuredOutputMode: string | null;
+}
 
 export interface ResolutionDeps {
   db: AppDb;
   themes: ThemeRegistry;
   provider?: ModelProvider;
+  providerFactory?: (profile: ModelProfile, resolved: ResolvedModelProfile) => ModelProvider;
+  secrets?: SecretResolver;
+  env?: NodeJS.ProcessEnv;
+  masterKey?: string;
   now?: () => Date;
+  onAttempt?: (event: AttemptMetricEvent) => void;
 }
 
 export type ResolutionOutcome =
@@ -47,20 +85,11 @@ function nowOf(deps: ResolutionDeps): Date {
   return deps.now ? deps.now() : new Date();
 }
 
-function buildPromptText(
-  fullPrompt: string,
-  repair: { previousOutput: string; errors: EngineIssue[] } | undefined,
-): string {
-  if (!repair) return fullPrompt;
-  return [
-    fullPrompt,
-    '## Repair',
-    '上一次输出未通过服务端校验，请只返回修正后的完整 JSON 裁决提案：',
-    'V A L I D A T I O N   E R R O R S',
-    JSON.stringify(repair.errors),
-    'P R E V I O U S   O U T P U T',
-    repair.previousOutput,
-  ].join('\n');
+function tokenNumber(usage: Record<string, unknown> | null, key: string): number | null {
+  if (!usage) return null;
+  const value = usage[key];
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+  return Math.floor(value);
 }
 
 async function recordAttempt(
@@ -69,6 +98,7 @@ async function recordAttempt(
   attempt: {
     provider: string;
     model: string;
+    repairRound: number;
     params: Record<string, unknown> | null;
     promptText: string;
     rawOutput: string | null;
@@ -92,10 +122,25 @@ async function recordAttempt(
       .update(turnResolutions)
       .set({ attemptCount: attemptNumber, updatedAt: now })
       .where(eq(turnResolutions.id, resolutionId));
+    const inputTokens = tokenNumber(attempt.tokenUsage, 'inputTokens');
+    const outputTokens = tokenNumber(attempt.tokenUsage, 'outputTokens');
+    const totalTokens =
+      tokenNumber(attempt.tokenUsage, 'totalTokens') ??
+      (inputTokens !== null || outputTokens !== null
+        ? (inputTokens ?? 0) + (outputTokens ?? 0)
+        : null);
+    const rawCost = attempt.tokenUsage?.estimatedCostUsd;
+    const estimatedCostUsd =
+      typeof rawCost === 'number' && Number.isFinite(rawCost) && rawCost >= 0
+        ? Math.round(rawCost * 1e8) / 1e8
+        : rawCost === 0
+          ? 0
+          : null;
     await tx.insert(resolutionAttempts).values({
       id: uuidv7(now.getTime()),
       resolutionId,
       attemptNumber,
+      repairRound: Math.max(0, Math.floor(attempt.repairRound)),
       provider: attempt.provider,
       model: attempt.model,
       params: attempt.params,
@@ -104,6 +149,10 @@ async function recordAttempt(
       parsedOutput: attempt.parsedOutput ?? null,
       validationErrors: attempt.validationErrors ?? null,
       tokenUsage: attempt.tokenUsage ?? null,
+      inputTokens,
+      outputTokens,
+      totalTokens,
+      estimatedCostUsd,
       durationMs: attempt.durationMs ?? null,
       providerRequestId: attempt.providerRequestId ?? null,
       createdAt: now,
@@ -186,27 +235,61 @@ export async function processResolutionJob(
     });
   }
 
-  const profileId = claimed.modelProfileId ?? 'fake-default';
-  const profile: ModelProfile = {
-    id: profileId,
-    provider: 'fake',
-    model: profileId.startsWith('fake') ? profileId : `fake:${profileId}`,
-    params: { deterministic: true },
-  };
+  const secrets =
+    deps.secrets ??
+    createSecretResolver({
+      db,
+      env: deps.env ?? process.env,
+      ...(deps.masterKey !== undefined
+        ? { masterKey: deps.masterKey }
+        : {}),
+    });
+  let resolved: ResolvedModelProfile;
+  try {
+    resolved = await resolveModelProfile(db, claimed.modelProfileId, secrets);
+  } catch (error) {
+    const errors: EngineIssue[] = [
+      {
+        path: 'model_profile',
+        message: error instanceof Error ? error.message : String(error),
+      },
+    ];
+    return failResolution(deps, {
+      gameId: params.gameId,
+      turnNumber: params.turnNumber,
+      resolutionId: claimed.resolutionId,
+      errors,
+    });
+  }
+  const profile = resolved.profile;
+  const provider =
+    deps.provider ??
+    (deps.providerFactory
+      ? deps.providerFactory(profile, resolved)
+      : createProviderForProfile(profile));
 
-  // P1 always uses FakeModelProvider unless a test/custom provider is injected.
-  const provider = deps.provider ?? new FakeModelProvider();
-  const prompt = buildPromptSections(snapshot, theme);
+  const profileTokenBudget =
+    typeof profile.params.maxInputTokens === 'number' &&
+    Number.isInteger(profile.params.maxInputTokens) &&
+    profile.params.maxInputTokens >= 512
+      ? profile.params.maxInputTokens
+      : undefined;
+  const prompt = buildPromptSections(snapshot, theme, {
+    ...(profileTokenBudget !== undefined ? { tokenBudget: profileTokenBudget } : {}),
+  });
   const jsonSchema = getProposalJsonSchema();
   const maxAttempts = 1 + Math.max(0, snapshot.config.maxRepairAttempts);
   let repair: { previousOutput: string; errors: EngineIssue[] } | undefined;
   let lastErrors: EngineIssue[] = [];
   let accepted: TurnResolutionProposal | null = null;
+  const safeParams = sanitizeProfileParams(profile.params);
 
   for (let attemptIndex = 0; attemptIndex < maxAttempts; attemptIndex += 1) {
-    const promptText = buildPromptText(prompt.fullPrompt, repair);
+    const rendered = buildChatPrompt(prompt.sections, repair);
+    const promptText = rendered.fullPrompt;
     const attemptStarted = Date.now();
     const attemptNow = nowOf(deps);
+    const repairRound = repair ? attemptIndex : 0;
     let result: Awaited<ReturnType<ModelProvider['generateStructured']>> | null = null;
     let providerError: EngineIssue | null = null;
 
@@ -216,6 +299,7 @@ export async function processResolutionJob(
         schemaName: 'TurnResolutionProposal',
         schema: jsonSchema,
         profile,
+        prompt: rendered,
         ...(repair ? { repair } : {}),
       });
     } catch (error) {
@@ -227,42 +311,96 @@ export async function processResolutionJob(
 
     if (providerError || !result) {
       const errors = [providerError ?? { path: 'provider', message: 'empty provider result' }];
-      await recordAttempt(
+      const durationMs = Math.max(0, Date.now() - attemptStarted);
+      const attemptNumber = await recordAttempt(
         db,
         claimed.resolutionId,
         {
           provider: provider.name,
           model: profile.model,
-          params: profile.params,
+          repairRound,
+          params: {
+            ...safeParams,
+            profileId: profile.id,
+            provider: profile.provider,
+            model: profile.model,
+            ...(profile.baseUrl ? { baseUrl: profile.baseUrl } : {}),
+            ...(profile.timeoutSeconds !== undefined ? { timeoutSeconds: profile.timeoutSeconds } : {}),
+            themeVersion: theme.manifest.version,
+            promptVersion: PLATFORM_PROMPT_VERSION,
+            themePromptVersion: theme.prompts.version,
+            ...(repair ? { repairRound: attemptIndex } : {}),
+          },
           promptText,
           rawOutput: null,
           parsedOutput: null,
           validationErrors: errors,
           tokenUsage: null,
-          durationMs: Math.max(0, Date.now() - attemptStarted),
+          durationMs,
           providerRequestId: null,
         },
         attemptNow,
       );
+      deps.onAttempt?.({
+        type: 'model.attempt',
+        gameId: params.gameId,
+        turnNumber: params.turnNumber,
+        resolutionId: claimed.resolutionId,
+        attemptNumber,
+        repairRound,
+        provider: provider.name,
+        model: profile.model,
+        profileId: profile.id,
+        status: 'provider_error',
+        inputTokens: null,
+        outputTokens: null,
+        totalTokens: null,
+        estimatedCostUsd: null,
+        durationMs,
+        providerRequestId: null,
+        validationErrorCount: errors.length,
+        structuredOutputMode: null,
+      });
       lastErrors = errors;
       repair = { previousOutput: '', errors };
       continue;
     }
 
-    const validation = validateProposal(result.parsed, snapshot, theme);
+    const validation = result.parseError
+      ? {
+          ok: false as const,
+          errors: [
+            {
+              path: '(root)',
+              message: `Invalid JSON output: ${result.parseError}`,
+            },
+          ],
+        }
+      : validateProposal(result.parsed, snapshot, theme);
     const errors = validation.ok ? null : validation.errors;
-    await recordAttempt(
+    const attemptNumber = await recordAttempt(
       db,
       claimed.resolutionId,
       {
         provider: result.provider,
         model: result.model,
+        repairRound,
         params: {
-          ...profile.params,
+          ...safeParams,
           profileId: profile.id,
+          provider: profile.provider,
+          model: profile.model,
+          ...(profile.baseUrl ? { baseUrl: profile.baseUrl } : {}),
+          ...(profile.timeoutSeconds !== undefined ? { timeoutSeconds: profile.timeoutSeconds } : {}),
+          ...(result.structuredOutputMode
+            ? { structuredOutputMode: result.structuredOutputMode }
+            : {}),
           themeVersion: theme.manifest.version,
           promptVersion: PLATFORM_PROMPT_VERSION,
           themePromptVersion: theme.prompts.version,
+          contextTokens: prompt.metadata.estimatedTokens,
+          contextBudget: prompt.metadata.tokenBudget,
+          contextTruncated: prompt.metadata.truncated,
           ...(repair ? { repairRound: attemptIndex } : {}),
         },
         promptText,
@@ -275,6 +413,26 @@ export async function processResolutionJob(
       },
       attemptNow,
     );
+    deps.onAttempt?.({
+      type: 'model.attempt',
+      gameId: params.gameId,
+      turnNumber: params.turnNumber,
+      resolutionId: claimed.resolutionId,
+      attemptNumber,
+      repairRound,
+      provider: result.provider,
+      model: result.model,
+      profileId: profile.id,
+      status: validation.ok ? 'accepted' : 'rejected',
+      inputTokens: tokenNumber(result.tokenUsage, 'inputTokens'),
+      outputTokens: tokenNumber(result.tokenUsage, 'outputTokens'),
+      totalTokens: tokenNumber(result.tokenUsage, 'totalTokens'),
+      estimatedCostUsd: tokenNumber(result.tokenUsage, 'estimatedCostUsd'),
+      durationMs: result.durationMs,
+      providerRequestId: result.providerRequestId,
+      validationErrorCount: errors?.length ?? 0,
+      structuredOutputMode: result.structuredOutputMode ?? null,
+    });
 
     if (validation.ok) {
       accepted = validation.proposal;

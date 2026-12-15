@@ -3,7 +3,7 @@
   "info": {
     "title": "Location-based LLM Game API",
     "version": "0.1.0",
-    "description": "P0–P1 surface: device identity, geofence claim, trusted device pairing/revocation, turn drafts and confirmations, state snapshot and SSE notifications."
+    "description": "P0–P2 surface: device identity, geofence claim, trusted device pairing/revocation, turn drafts and confirmations, state snapshot, redacted model profile and usage metrics, and SSE notifications."
   },
   "servers": [
     {
@@ -1461,6 +1461,196 @@
           "turn"
         ]
       },
+      "ModelProfileSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "secretRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secretSource": {
+            "type": "string",
+            "enum": [
+              "env",
+              "vault",
+              "none"
+            ]
+          },
+          "secretConfigured": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "provider",
+          "baseUrl",
+          "model",
+          "timeoutSeconds",
+          "params",
+          "secretRef",
+          "secretSource",
+          "secretConfigured",
+          "enabled"
+        ]
+      },
+      "UsageMetrics": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "repairAttempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resolutionsSucceeded": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resolutionsFailed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "estimatedCostUsd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "avgDurationMs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "attempts",
+          "repairAttempts",
+          "resolutionsSucceeded",
+          "resolutionsFailed",
+          "inputTokens",
+          "outputTokens",
+          "totalTokens",
+          "estimatedCostUsd",
+          "avgDurationMs"
+        ]
+      },
+      "DailyUsageMetrics": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "estimatedCostUsd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "day",
+          "attempts",
+          "inputTokens",
+          "outputTokens",
+          "totalTokens",
+          "estimatedCostUsd"
+        ]
+      },
+      "GameModelResponse": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/ModelProfileSummary"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/UsageMetrics"
+          },
+          "dailyUsage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyUsageMetrics"
+            }
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 timestamp with timezone.",
+            "example": "2026-12-15T08:00:00.000Z"
+          }
+        },
+        "required": [
+          "profile",
+          "metrics",
+          "dailyUsage",
+          "serverTime"
+        ]
+      },
       "OrderDraftResponse": {
         "type": "object",
         "properties": {
@@ -2220,6 +2410,74 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Device is not bound to a player",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Game not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/games/{gameId}/model": {
+      "get": {
+        "tags": [
+          "state"
+        ],
+        "summary": "Redacted model profile metadata and token/cost usage metrics",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUIDv7 identifier generated by the server.",
+              "example": "01937b7c-3d2e-7a4b-8c5d-6e7f8091a2b3"
+            },
+            "required": true,
+            "name": "gameId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Model profile summary and usage metrics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameModelResponse"
                 }
               }
             }

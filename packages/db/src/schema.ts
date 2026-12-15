@@ -273,6 +273,7 @@ export const resolutionAttempts = pgTable(
       .notNull()
       .references(() => turnResolutions.id, { onDelete: 'cascade' }),
     attemptNumber: integer('attempt_number').notNull(),
+    repairRound: integer('repair_round').notNull().default(0),
     provider: text('provider').notNull(),
     model: text('model').notNull(),
     params: jsonb('params').$type<Record<string, unknown>>(),
@@ -281,13 +282,59 @@ export const resolutionAttempts = pgTable(
     parsedOutput: jsonb('parsed_output').$type<unknown>(),
     validationErrors: jsonb('validation_errors').$type<unknown>(),
     tokenUsage: jsonb('token_usage').$type<Record<string, unknown>>(),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    totalTokens: integer('total_tokens'),
+    estimatedCostUsd: doublePrecision('estimated_cost_usd'),
     durationMs: integer('duration_ms'),
     providerRequestId: text('provider_request_id'),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
       .notNull()
       .defaultNow(),
   },
-  (t) => [index('resolution_attempts_resolution_idx').on(t.resolutionId)],
+  (t) => [
+    index('resolution_attempts_resolution_idx').on(t.resolutionId),
+    index('resolution_attempts_created_idx').on(t.createdAt),
+    check('resolution_attempts_repair_round_non_negative', sql`${t.repairRound} >= 0`),
+    check('resolution_attempts_tokens_non_negative', sql`(${t.inputTokens} IS NULL OR ${t.inputTokens} >= 0) AND (${t.outputTokens} IS NULL OR ${t.outputTokens} >= 0) AND (${t.totalTokens} IS NULL OR ${t.totalTokens} >= 0)`),
+    check('resolution_attempts_cost_non_negative', sql`${t.estimatedCostUsd} IS NULL OR ${t.estimatedCostUsd} >= 0`),
+  ],
+);
+
+export const modelProfiles = pgTable(
+  'model_profiles',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    provider: text('provider').notNull(),
+    baseUrl: text('base_url').notNull().default(''),
+    model: text('model').notNull(),
+    params: jsonb('params').$type<Record<string, unknown>>().notNull().default({}),
+    timeoutSeconds: integer('timeout_seconds').notNull().default(60),
+    secretRef: text('secret_ref'),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('model_profiles_timeout_positive', sql`${t.timeoutSeconds} > 0`),
+  ],
+);
+
+export const modelSecrets = pgTable(
+  'model_secrets',
+  {
+    ref: text('ref').primaryKey(),
+    ciphertext: text('ciphertext').notNull(),
+    iv: text('iv').notNull(),
+    authTag: text('auth_tag').notNull(),
+    keyVersion: integer('key_version').notNull().default(1),
+    last4: text('last4'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    rotatedAt: timestamp('rotated_at', { withTimezone: true, mode: 'date' }),
+  },
+  (t) => [check('model_secrets_key_version_positive', sql`${t.keyVersion} >= 1`)],
 );
 
 export const devices = pgTable(
@@ -440,6 +487,8 @@ export const schemaTables = {
   turnParticipants,
   turnResolutions,
   resolutionAttempts,
+  modelProfiles,
+  modelSecrets,
   devices,
   deviceBindings,
   pairingCodes,
@@ -462,4 +511,6 @@ export type ClaimFenceRow = typeof claimFences.$inferSelect;
 export type IdempotencyKeyRow = typeof idempotencyKeys.$inferSelect;
 export type TurnResolutionRow = typeof turnResolutions.$inferSelect;
 export type ResolutionAttemptRow = typeof resolutionAttempts.$inferSelect;
+export type ModelProfileRow = typeof modelProfiles.$inferSelect;
+export type ModelSecretRow = typeof modelSecrets.$inferSelect;
 export type EventOutboxRow = typeof eventOutbox.$inferSelect;

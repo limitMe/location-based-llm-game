@@ -1,11 +1,14 @@
-# 一图，一令，一回合 · P1 回合闭环实现
+# 一图，一令，一回合 · P2 真实 LLM 裁决实现
 
-基于位置的回合制 LLM 游戏框架。需求与架构基线见 `docs/initial_prompt.txt` 与 `docs/architecture-review.html`；本仓库按其中推荐的默认技术栈实现了 **P0：身份与地图** 与 **P1：回合闭环** 的垂直切片。
+基于位置的回合制 LLM 游戏框架。需求与架构基线见 `docs/initial_prompt.txt` 与 `docs/architecture-review.html`；本仓库按其中推荐的默认技术栈实现了 **P0：身份与地图**、**P1：回合闭环** 与 **P2：真实 LLM 裁决** 的垂直切片。
 
 - 设计基线：模块化单体 API + 独立 Worker + PostgreSQL（Drizzle ORM）+ pg-boss + React/Vite/MapLibre Web
 - 当前完成：**P0**（monorepo 与契约包、数据库迁移、ThemeRegistry 最小清单、设备/会话、围栏认领、可信设备配对/撤销、状态快照与 SSE、定位门禁、全屏地图壳、底部抽屉、设备管理）
 - 当前完成：**P1**（`FROZEN → COLLECTING → RESOLVING → FAILED/下一回合` 状态机、草稿乐观锁 `revision`、待命/全确认提前结算/截止封存、pg-boss 截止与裁决任务、输入快照哈希与幂等、Validator + Reducer + FakeModelProvider、失败不落库与同快照重试、前端指令面板/倒计时/战报/历史/`current_state` 展示）
-- 尚未实现（按路线图留给后续）：真实 LLM 接入与 L0–L4 审计增强（P2）；完整主题与部署加固（P3/P4）
+- 当前完成：**P2**（OpenAI-compatible Provider 适配器（OpenAI / DeepSeek / OpenRouter / 自定义兼容服务，JSON Schema strict 优先、自动回退 JSON 模式）、ModelProfile 与 AES-256-GCM 密钥托管（`env:`/`vault:` secretRef，查询接口只返回脱敏元数据）、增强的 L0–L4 ContextBuilder（token 估算与按预算从最旧 history 截断，保留 `current_state`/全部指令/实体）、结构化输出解析与有限修复循环、每次尝试完整审计（Prompt/原始响应/解析结果/校验错误/修复轮次/请求 ID/token/成本/耗时）、同一快照重试与重放跳过、`GET /games/{gameId}/model` 脱敏配置与用量指标、CLI `model-profile`/`model-secret`/`audit`/`metrics`）
+- 尚未实现（按路线图留给后续）：完整主题与部署加固（P3/P4）
+
+P2 仍默认向后兼容零成本 `FakeModelProvider`：`modelProfileId` 为空或 `fake-*` 时使用确定性假模型；在数据库注册 ModelProfile 并绑定到游戏（`seed-demo --model-profile <id>`、`set-model-profile` 或 `init-game` 的 `config.modelProfileId`）后，Worker 会按该 Profile 发起真实 OpenAI-compatible HTTP 请求。
 
 ## 目录结构
 
@@ -19,7 +22,7 @@
 │  ├─ contracts/           Zod 契约（请求/响应/回合草案/模型裁决提案/SSE/Problem Details）→ OpenAPI + 生成 TS 类型/客户端
 │  ├─ core/                UUIDv7、会话令牌、配对码、围栏几何（点包含/圆转多边形/重叠检测）
 │  ├─ themes/              ThemeRegistry + 两套主题最小清单（三国割据 / 余烬据点）与历法/属性校验
-│  ├─ engine/              回合引擎领域包：输入快照冻结、L0–L4 ContextBuilder、FakeModelProvider、Validator、Reducer、pg-boss 队列与本地 runner、outbox
+│  ├─ engine/              回合引擎领域包：输入快照冻结、L0–L4 ContextBuilder、Fake/OpenAI-compatible Provider、ModelProfile 与密钥托管、Validator、Reducer、审计与 token/成本指标、pg-boss 队列与本地 runner、outbox
 │  └─ db/                  Drizzle schema + SQL 迁移 + PostgreSQL/PGlite 适配
 ├─ examples/               init-game JSON 示例（可直接用于自定义真实围栏）
 ├─ scripts/e2e-p0.mjs      Playwright 真实 Chrome 390×844 竖屏 P0 验收脚本
@@ -56,6 +59,42 @@ pnpm dev:web
 - 使用真实 PostgreSQL：在 `.env` 设置 `DATABASE_URL=postgres://user:pass@host:5432/db`；API 启动与 CLI 都会幂等执行 `packages/db/migrations/*.sql`。此时请另开终端运行独立 Worker：`pnpm dev:worker`（pg-boss 队列 `turn-deadline` / `turn-resolve`；也可临时设 `INLINE_WORKER=true` 在 API 进程内联运行）。
 - P1 默认使用本地零依赖的 PGlite + pg-boss PGlite 后端：API 进程默认同时内联运行 pg-boss Worker，首次含指令确认后自动开启倒计时并执行 FakeModelProvider 裁决，无需额外进程。想观察截止调度，可把 init-game 中 `config.realTurnCapSeconds` 调小。
 
+### 接入真实 LLM（P2）
+
+P2 默认仍使用假模型，不配置即可零成本运行。接入真实 OpenAI-compatible 服务（如 DeepSeek、OpenAI、OpenRouter 或本地兼容网关）只需三步：
+
+```powershell
+# 1) 提供 API Key（推荐放在环境变量或 .env，profile 只保存 secretRef，不落库明文）
+#    在 .env 中设置 DEEPSEEK_API_KEY=...；如需加密保管到数据库，设置 MODEL_SECRET_KEY 后执行：
+#    pnpm --filter @geo/api cli -- model-secret set vault:deepseek-main --from-env DEEPSEEK_API_KEY
+#    （也可以 --stdin 从标准输入读取，避免进入 shell 历史）
+
+# 2) 注册 ModelProfile（每局通过 config.modelProfileId 绑定）
+pnpm --filter @geo/api cli -- model-profile set `
+  --id deepseek-default --provider deepseek --model deepseek-chat `
+  --secret-ref env:DEEPSEEK_API_KEY `
+  --params '{"temperature":0.3,"maxInputTokens":12000,"maxOutputTokens":2048,"pricing":{"inputPerMillion":0.27,"outputPerMillion":1.1}}'
+
+# 3) 新建演示局并绑定该 Profile（已有局可用 set-model-profile <gameId> deepseek-default）
+pnpm --filter @geo/api cli -- seed-demo --model-profile deepseek-default
+
+# 注册时可显式指定 --base-url；OpenAI / DeepSeek / OpenRouter 有内置默认地址。
+# JSON Schema strict 优先：OpenAI/OpenRouter/兼容服务先请求 response_format=json_schema(strict)，
+# 若供应方以 400/422 拒绝 response_format 会自动回退 json_object，并仍走同一套 Zod 校验。
+# 本地无鉴权兼容网关可加 --provider openai-compatible --base-url http://127.0.0.1:11434/v1 且不设 secretRef。
+```
+
+审计与指标：
+
+```powershell
+pnpm --filter @geo/api cli -- model-profile list        # 脱敏元数据，不含 Key
+pnpm --filter @geo/api cli -- model-secret list         # 仅 ref / last4 / 时间，不含密文与明文
+pnpm --filter @geo/api cli -- audit <gameId> [turn]     # 完整尝试审计：Prompt、原始输出、解析、校验错误、修复轮次、用量与成本
+pnpm --filter @geo/api cli -- metrics <gameId> --days 14 # 每局/全局 token 与估算成本、尝试/修复/失败计数
+```
+
+结算时 Worker 仍把模型当不可信输入：L0–L4 分层 Prompt（L4 玩家文本明确标记为不可信数据）→ Provider 结构化输出 → Validator 校验结构与主题不变量 → 失败把错误列表与上次输出回喂模型做有限修复（`config.maxRepairAttempts`）→ 仍失败进入 `FAILED` 且世界零改动 → 管理员 `retry-turn` 复用同一冻结快照重试；重复任务/已结算回合直接跳过。`GET /api/v1/games/{gameId}/model` 对已绑定设备返回该局脱敏 ModelProfile（provider/model/baseUrl/secretSource/secretConfigured 等）、token/估算成本汇总与最近 14 天按日指标，永不返回 API Key、完整 Prompt 或原始响应。
+
 ### 自定义游戏（真实围栏）
 
 ```powershell
@@ -79,6 +118,11 @@ pnpm --filter @geo/api cli -- list-games
 | `pnpm --filter @geo/web build` | Web 生产构建（tsc + Vite） |
 | `pnpm dev:worker` | 启动独立 Worker（需要 `DATABASE_URL` 指向 PostgreSQL） |
 | `pnpm --filter @geo/api cli -- retry-turn <gameId> [turn]` | 用冻结的同一输入快照重试 `FAILED` 回合，回到 `RESOLVING` 并重新入队裁决任务 |
+| `pnpm --filter @geo/api cli -- model-profile ...` | 管理 ModelProfile（set/list/show/delete），参数自动剔除疑似密钥字段，输出脱敏 |
+| `pnpm --filter @geo/api cli -- model-secret ...` | 管理加密密钥库（set/rotate/list/delete）；`env:` 引用直接读环境变量，`vault:` 用 `MODEL_SECRET_KEY` 做 AES-256-GCM 加密 |
+| `pnpm --filter @geo/api cli -- audit <gameId> [turn]` | 输出 `turn_resolutions` 与每次 `resolution_attempts` 完整审计 |
+| `pnpm --filter @geo/api cli -- metrics [gameId] [--days N]` | 输出 token 用量、估算成本、尝试/修复/成功/失败计数与按日汇总 |
+| `pnpm --filter @geo/api cli -- set-model-profile <gameId> <id|none>` | 修改已有游戏绑定的 ModelProfile（`none` 回退到假模型） |
 | `pnpm e2e:p0 -- <gameId> [fenceLat,fenceLng]` | 对运行中的 API+Web 执行真实浏览器 P0 验收（需全新演示局；默认使用系统 Chrome，路径可用 `CHROME_PATH` 覆盖） |
 
 ## 环境变量
@@ -101,6 +145,8 @@ pnpm --filter @geo/api cli -- list-games
 | `WEB_ORIGIN` | 未设置 | Web/API 不同源时精确匹配的 CORS 来源；同源部署无需设置 |
 | `RATE_LIMIT_ENABLED` | `true` | 进程内固定窗口限流（注册、会话、认领、兑换、生成配对码） |
 | `LOGGER` / `LOG_LEVEL` | 非 test 环境开启 / `info` | Fastify 结构化日志；已脱敏 Authorization、Cookie、Idempotency-Key |
+| `MODEL_SECRET_KEY` | 未设置 | `vault:` 密钥条目的 AES-256-GCM 主密钥（≥16 字符或 32 字节 hex/base64）；仅在使用加密保管密钥时需要 |
+| `OPENAI_API_KEY` / `DEEPSEEK_API_KEY` / `OPENROUTER_API_KEY` 等 | 未设置 | 供 ModelProfile `secretRef=env:NAME` 引用的供应方 API Key，不写入数据库 |
 
 ## 已实现的 API（前缀 `/api/v1`）
 
@@ -114,6 +160,7 @@ pnpm --filter @geo/api cli -- list-games
 | `POST /games/{gameId}/claim/candidates` | 设备会话 | 用一次新鲜高精度定位查询命中的未认领玩家身份列表（不消耗围栏、不返回围栏几何）；命中多个时供认领页选择 |
 | `POST /games/{gameId}/claim` | 设备会话 | 原子围栏认领；可带 `playerId` 指定命中多个身份时认领哪一个；已绑定设备幂等返回本人且不读取围栏；失败统一 `409 CLAIM_UNAVAILABLE`；支持 `Idempotency-Key` |
 | `GET /games/{gameId}/state` | 已绑定 | 完整快照：我、全部实体、`current_state`、history 分页（含公开指令原文与逐条裁定）、回合/确认计数、**我的草稿 `revision`/指令、`maxOrderChars`**、阶段、`deadlineAt`、`serverTime`、`stateVersion`、主题清单 |
+| `GET /games/{gameId}/model` | 已绑定 | 该局 ModelProfile 的脱敏元数据（provider/model/baseUrl/secretRef/secretSource/secretConfigured/params）与 token/估算成本指标、最近 14 天按日用量；永不返回 Key、Prompt 或原始响应 |
 | `PUT /games/{gameId}/turns/{turn}/orders/me` | 已绑定 | 整体替换我的草稿指令集合；必须带 `If-Match: <revision>` 乐观锁；只允许自己的单位、每单位最多一条、非空文本且不超过 `maxOrderChars`；草稿保存不递增 `stateVersion`、不发 SSE |
 | `POST /games/{gameId}/turns/{turn}/orders/me/confirm` | 已绑定 | 原子确认当前草稿版本（`{revision}` + 必填 `Idempotency-Key`）；空集合=待命不启动时钟；首份含指令确认进入 `COLLECTING` 并设置 `deadlineAt`；全员确认或到截止时间立即封存输入快照进入 `RESOLVING` |
 | `GET /games/{gameId}/events` | 已绑定 | SSE 流：`Authorization: Bearer` + `Last-Event-ID` 重放；缺口/服务重启返回 `resync`；会话到期断开；`orders.confirmed` 只含计数/类型，绝不含指令正文 |
@@ -138,7 +185,7 @@ pnpm --filter @geo/api cli -- list-games
   - `RESOLVING`：全员确认（待命或含指令）或 pg-boss 到期任务触发封存：生成唯一 `turn_resolutions` 输入快照（实体、`current_state`、history 窗口、全部已确认非空指令）及 SHA-256 哈希，再入队 `turn-resolve`；不接收新指令。
   - `FAILED`：Validator 修复轮次耗尽仍不合法时进入；实体、history、`current_state`、游戏时间与回合号全部不变；管理员用 `retry-turn` 复用同一输入快照回到 `RESOLVING`，成功后 `turn + 1`、游戏时间按主题历法前进一步并回到 `FROZEN`。
   - 所有确认与截止封存以游戏行锁串行化；`(gameId, turnNumber)` 唯一结算记录 + 提交事务内“已结算/回合已变化”短路，重复任务/Worker 崩溃重试不会重复推进。
-- **裁决管线（P1）**：Worker 组装 L0 平台契约 / L1 主题规则 / L2 剧本设定 / L3 世界记忆 / L4 本回合指令 → `FakeModelProvider` 生成确定性裁决提案（或测试注入非法输出）→ Validator 校验结构、覆盖、引用、归属/字段白名单、属性 key 与边界（越界不截断）、操作顺序与主题不变量 → Reducer 将合法操作原子应用到实体、追加只增 history（含公开指令原文/玩家/单位/逐条裁定）、整体替换 `current_state`、推进时间与回合。每次模型尝试（Prompt、原始输出、解析结果、校验错误、修复轮次、耗时/用量）写入 `resolution_attempts`。
+- **裁决管线（P1/P2）**：Worker 组装 L0 平台契约（含输出 JSON Schema）/ L1 主题规则 / L2 剧本设定 / L3 世界记忆 / L4 本回合指令，按预算估算 token 并从最旧 history 开始降级/截断（`current_state`、全部已确认指令与所有实体永不裁剪）→ 解析该局绑定的 ModelProfile（`FakeModelProvider` 或 OpenAI-compatible Provider；密钥只在服务端内存解析，不进入 Prompt/日志/审计）→ 结构化输出（JSON Schema strict 优先、失败自动回退 JSON 模式）→ Validator 校验结构、覆盖、引用、归属/字段白名单、属性 key 与边界（越界不截断）、操作顺序与主题不变量 → 失败时把错误列表与上次原始输出回喂模型做有限修复（`maxRepairAttempts`）→ 仍失败进入 `FAILED` 且不落任何世界改动 → 管理员 `retry-turn` 复用同一冻结快照。Reducer 将合法操作原子应用到实体、追加只增 history（含公开指令原文/玩家/单位/逐条裁定）、整体替换 `current_state`、推进时间与回合。每次模型尝试（完整 Prompt、原始输出、解析结果、校验错误、修复轮次、模型/参数/Prompt 版本、请求 ID、token 用量与估算成本、耗时）写入 `resolution_attempts`，并按 `gameId`/日期聚合为指标。
 - **调度与事件（P1）**：pg-boss 队列 `turn-deadline`（`startAfter` 持久化延迟任务）与 `turn-resolve` 与游戏状态同库；`packages/engine` 同时支持 PostgreSQL 连接串和 PGlite 适配器。Worker 提交时把 `turn.resolved` / `turn.failed`（以及截止触发的 `turn.resolving`）写入 `event_outbox`，API 进程 relay 到 SSE hub，事件只通知客户端重拉快照，不承载指令正文。
 - **SSE**：`player.joined`、`device.paired`、`device.revoked` 由 P0 操作产生；`orders.confirmed`（仅玩家、计数与 `standby|orders` 类型）、`turn.collecting`、`turn.resolving`、`turn.resolved`、`turn.failed` 由 P1 产生。事件 id 为 `<进程 epoch>-<序号>`，每局保留最近 256 条环形缓冲；`Last-Event-ID` 属于旧 epoch 或已被缓冲淘汰时下发 `resync`。
 - **隐私**：围栏几何、设备凭证/哈希、配对码哈希永不出现在快照、SSE 事件或公开接口中；日志不记录原始坐标与令牌；`resolution_attempts` 仅保存在服务端。
@@ -178,15 +225,15 @@ pnpm typecheck
 - `packages/contracts`：SSE 帧/解析（任意分片、多行 data、CRLF）、事件契约、Problem Details、模型裁决提案/操作契约、OpenAPI 生成漂移检查（含回合指令端点）。
 - `packages/core`：UUIDv7、会话令牌签名/过期/篡改、配对码派生/归一化/哈希、圆形/多边形围栏边界、重叠/包含/接触检测、Haversine。
 - `packages/themes`：注册表版本解析与深拷贝、公开清单不泄露服务端内容、两套历法格式化/步进/月末/闰年、属性默认值填充与无截断校验。
-- `packages/engine`：Validator（覆盖/未知 order/非法操作/越界不截断/权限与字段白名单/临时引用创建/非法删除等）、Reducer（实体增删改移/归属/物品数量归零移除/历史裁定回填）、FakeModelProvider 确定性输出与脚本化非法输出、ContextBuilder 分层、输入快照与 pg-boss 队列。
-- `apps/api`（内存 PGlite，真实 SQL 迁移与 HTTP/SSE/pg-boss）：P0 全部用例 + 草稿乐观锁/归属校验/字数控/幂等确认与冲突、全待命保持冻结、待命替换、全员确认提前结算并推送 SSE、到期按已确认非空指令结算、并发确认只产生一次结算、非法模型提案不落库进入 `FAILED`、同快照重试成功且重放不重复推进、输入快照/尝试审计记录。
+- `packages/engine`：Validator（覆盖/未知 order/非法操作/越界不截断/权限与字段白名单/临时引用创建/非法删除等）、Reducer（实体增删改移/归属/物品数量归零移除/历史裁定回填）、FakeModelProvider 确定性输出与脚本化非法输出、ContextBuilder 分层与 token 预算裁剪（保留 `current_state`/全部指令/实体）、OpenAI-compatible Provider（strict JSON Schema 请求与 400/422 自动回退 JSON 模式、宽松 JSON 解析、超时、密钥脱敏、usage/成本归一化）、ModelProfile 持久化/脱敏与 `env:`/`vault:` 密钥解析、AES-256-GCM 加解密与轮换、输入快照与 pg-boss 队列。
+- `apps/api`（内存 PGlite，真实 SQL 迁移与 HTTP/SSE/pg-boss）：P0 全部用例 + 草稿乐观锁/归属校验/字数控/幂等确认与冲突、全待命保持冻结、待命替换、全员确认提前结算并推送 SSE、到期按已确认非空指令结算、并发确认只产生一次结算、非法模型提案不落库进入 `FAILED`、同快照重试成功且重放不重复推进、输入快照/尝试审计记录；P2 本地 OpenAI-compatible Mock HTTP 服务用例：连续两回合真实 HTTP 裁决并推进时间、第二回合 Prompt 正确引用第一回合 history/`current_state`、JSON Schema strict 请求与审计记录（token/成本/请求 ID/版本）、语义错误回喂修复轮次、修复耗尽进入 `FAILED` 后同快照重试成功且重放跳过、`GET /model` 脱敏且不含 Key/Prompt/原始输出。
 - `scripts/e2e-p0.mjs`（Playwright，系统 Chrome，390×844 ×2 触控模拟定位）：完整跑通“GPS 认领 → 地图/抽屉/部队指令占位 → 设备页生成配对码 → 第二个新浏览器认领失败 → 配对成功 → SSE 更新设备列表 → 撤销 → 被撤销浏览器自动退回配对页并提示 → 主设备刷新后仍被识别 → 拒绝定位门禁页”，并输出截图供人工检查。
 
 真机/部署时建议再把 `pnpm --filter @geo/web build` 产物经同源反代 `/api` 提供，并在 HTTPS 下复核定位授权。
 
 ## 当前边界与已知限制
 
-- P1 的 Worker 默认始终使用 `FakeModelProvider`（零成本确定性裁决），尚未接入真实 LLM、密钥托管与真实模型修复实测（P2）；`modelProfileId` 已随决议记录，便于 P2 平滑替换 Provider。
+- P2 已接入真实的 OpenAI-compatible HTTP Provider 与密钥托管；如果 `modelProfileId` 为空或 `fake-*` 仍默认使用零成本确定性 `FakeModelProvider`。本仓库自动化测试用本地 OpenAI-compatible Mock HTTP 服务覆盖两回合连续结算、修复循环、失败重试与审计指标；实际外部模型效果取决于所配置服务与 Key（请按“接入真实 LLM（P2）”配置真实 Provider 后验收）。同一回合的 `maxRepairAttempts` 包含供应方超时/网络错误在内的重试上限；修复耗尽后回合进入 `FAILED`，由管理员用同一冻结快照 `retry-turn`。成本为基于 Profile `params.pricing`（每百万 token 单价）的估算值，未配置单价时为 `null`；OpenRouter 返回的 `usage.cost` 会优先采用。
 - 真实 PostgreSQL 部署下 API 与 Worker 为两个进程：API 负责回合写入/确认与 SSE hub，Worker 消费 pg-boss 并写 `event_outbox`；API 进程的 outbox relay 负责把事件转发到 SSE。内嵌 PGlite 无法跨进程共享，因此 API 进程默认内联运行同一套 pg-boss Worker；PGlite 模式下 `retry-turn` CLI 需注意不要与运行中的 API 并发写同一数据目录（PostgreSQL 无此限制）。
 - SSE 事件总线、事件缓冲与限流器是单 API 实例进程内实现；多实例部署需补充数据库/消息广播与 outbox 去重锁（架构文档已列为后续方向）。
 - 管理操作目前有 CLI 的 `migrate` / `seed-demo` / `init-game` / `list-games` / `retry-turn`；重置设备等管理 CLI 随后续补齐。
