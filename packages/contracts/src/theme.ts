@@ -8,6 +8,7 @@ export const ThemeTermsSchema = z
     unit: z.string(),
     item: z.string(),
     capital: z.string(),
+    trustedDevice: z.string(),
     turn: z.string(),
     gameTime: z.string(),
     world: z.string(),

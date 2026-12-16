@@ -96,8 +96,8 @@ try {
   await shot(A.page, '03-unit-drawer.png');
 
   // Open device sheet and generate a pairing code
-  await A.page.getByRole('button', { name: '可信设备' }).click();
-  await A.page.getByRole('dialog', { name: '可信设备' }).waitFor();
+  await A.page.getByRole('button', { name: '虎符' }).click();
+  await A.page.getByRole('dialog', { name: '虎符' }).waitFor();
   await A.page.getByRole('button', { name: '生成配对码' }).click();
   const codeLocator = A.page.locator('.pairing-code-value');
   await codeLocator.waitFor({ timeout: 10000 });

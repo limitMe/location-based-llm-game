@@ -59,19 +59,20 @@ describe('opaque session tokens', () => {
 
 describe('pairing codes', () => {
   const secret = 'pairing-secret-0123456789abcdef';
-  it('derives deterministic Crockford base32 codes and normalizes user input', () => {
+  it('derives deterministic six-digit codes and normalizes user input', () => {
     const code = derivePairingCode(secret, 'pairing-id-1');
-    expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
+    expect(code).toMatch(/^\d{6}$/);
     expect(derivePairingCode(secret, 'pairing-id-1')).toBe(code);
     expect(derivePairingCode(secret, 'pairing-id-2')).not.toBe(code);
     expect(derivePairingCode('other-secret-0123456789', 'pairing-id-1')).not.toBe(code);
 
-    const [left, right] = code.split('-') as [string, string];
-    expect(normalizePairingCode(`${left}${right}`.toLowerCase())).toBe(code);
-    expect(normalizePairingCode(` ${left} - ${right} `)).toBe(code);
-    expect(normalizePairingCode('OOOO-OOOO')).toBe('0000-0000');
-    expect(normalizePairingCode('IIII-LLLL')).toBe('1111-1111');
+    expect(normalizePairingCode(code)).toBe(code);
+    expect(normalizePairingCode(` ${code.slice(0, 3)} - ${code.slice(3)} `)).toBe(code);
+    expect(normalizePairingCode('12 34 56')).toBe('123456');
     expect(normalizePairingCode('short')).toBeNull();
+    expect(normalizePairingCode('12345')).toBeNull();
+    expect(normalizePairingCode('1234567')).toBeNull();
+    expect(normalizePairingCode('12345A')).toBeNull();
     expect(normalizePairingCode('ABCD-EFGU')).toBeNull();
 
     expect(hashPairingCode(secret, code)).not.toBe(code);

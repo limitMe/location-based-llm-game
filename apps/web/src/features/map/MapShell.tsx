@@ -80,7 +80,11 @@ export function MapShell({ snapshot }: MapShellProps) {
     });
     map.touchZoomRotate.disableRotation();
     map.dragRotate.disable();
-    map.on('click', () => {
+    map.on('click', (event) => {
+      // Clicks on DOM markers are handled by the marker buttons themselves;
+      // never let them fall through and clear the selection.
+      const target = event.originalEvent.target;
+      if (target instanceof Element && target.closest('.map-marker')) return;
       const state = useAppStore.getState();
       state.clearSelection();
       state.setDrawerSnap('peek');
@@ -218,17 +222,23 @@ export function MapShell({ snapshot }: MapShellProps) {
       const label = document.createElement('span');
       label.className = 'city-label';
       label.textContent = city.name;
-      element.append(core, label);
+      const body = document.createElement('span');
+      body.className = 'map-marker-body';
+      body.append(core, label);
       if (city.isCapital) {
         const badge = document.createElement('span');
         badge.className = 'capital-badge';
         badge.textContent = theme.terms.capital;
-        element.append(badge);
+        body.append(badge);
       }
-      element.addEventListener('click', (event) => {
+      element.append(body);
+      const selectCity = (event: Event) => {
         event.stopPropagation();
         useAppStore.getState().selectEntity('city', city.id);
-      });
+      };
+      element.addEventListener('click', selectCity);
+      element.addEventListener('pointerdown', (event) => event.stopPropagation());
+      element.addEventListener('pointerup', (event) => event.stopPropagation());
       const marker = new maplibregl.Marker({ element, anchor: 'center' })
         .setLngLat([city.lng, city.lat])
         .addTo(map);
@@ -291,11 +301,17 @@ export function MapShell({ snapshot }: MapShellProps) {
       const name = document.createElement('span');
       name.className = 'unit-label';
       name.textContent = unit.name;
-      element.append(glyph, name);
-      element.addEventListener('click', (event) => {
+      const body = document.createElement('span');
+      body.className = 'map-marker-body';
+      body.append(glyph, name);
+      element.append(body);
+      const selectUnit = (event: Event) => {
         event.stopPropagation();
         useAppStore.getState().selectEntity('unit', unit.id);
-      });
+      };
+      element.addEventListener('click', selectUnit);
+      element.addEventListener('pointerdown', (event) => event.stopPropagation());
+      element.addEventListener('pointerup', (event) => event.stopPropagation());
       const marker = new maplibregl.Marker({ element, anchor: 'center', offset })
         .setLngLat(position)
         .addTo(map);
@@ -403,9 +419,10 @@ export function MapShell({ snapshot }: MapShellProps) {
                 variant="secondary"
                 size="sm"
                 onClick={() => useAppStore.getState().setDeviceSheetOpen(true)}
-                aria-label="可信设备"
+                aria-label={`${theme.terms.trustedDevice}（可信设备）`}
+                title={theme.terms.trustedDevice}
               >
-                设备
+                {theme.terms.trustedDevice}
               </GameButton>
             </div>
             {locMessage && (

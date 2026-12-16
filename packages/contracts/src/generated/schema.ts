@@ -1196,6 +1196,7 @@ export interface components {
             unit: string;
             item: string;
             capital: string;
+            trustedDevice: string;
             turn: string;
             gameTime: string;
             world: string;

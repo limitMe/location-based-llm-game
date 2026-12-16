@@ -135,7 +135,7 @@ pnpm --filter @geo/api cli -- list-games
 | `PGLITE_DATA_DIR` | 内存 | PGlite 数据目录（相对路径以 `apps/api` 为 cwd；自动创建目录） |
 | `SESSION_SECRET` / `PAIRING_SECRET` | 必填 | 会话 HMAC 与配对码派生/哈希密钥，长度 ≥ 16 |
 | `SESSION_TTL_SECONDS` | `3600` | 短期会话有效期；令牌只保存在浏览器内存 |
-| `PAIRING_TTL_SECONDS` / `PAIRING_MAX_TTL_SECONDS` | `600` / `1800` | 配对码默认/最大有效期 |
+| `PAIRING_TTL_SECONDS` / `PAIRING_MAX_TTL_SECONDS` | `180` / `1800` | 配对码默认/最大有效期 |
 | `IDEMPOTENCY_TTL_SECONDS` | `86400` | 幂等键记录保留时间 |
 | `SSE_HEARTBEAT_MS` | `15000` | SSE 心跳间隔 |
 | `OUTBOX_POLL_MS` | `250` | API 轮询 `event_outbox` 并把 Worker 产生的 `turn.*` 事件转发到 SSE 的间隔 |
@@ -165,7 +165,7 @@ pnpm --filter @geo/api cli -- list-games
 | `POST /games/{gameId}/turns/{turn}/orders/me/confirm` | 已绑定 | 原子确认当前草稿版本（`{revision}` + 必填 `Idempotency-Key`）；空集合=待命不启动时钟；首份含指令确认进入 `COLLECTING` 并设置 `deadlineAt`；全员确认或到截止时间立即封存输入快照进入 `RESOLVING` |
 | `GET /games/{gameId}/events` | 已绑定 | SSE 流：`Authorization: Bearer` + `Last-Event-ID` 重放；缺口/服务重启返回 `resync`；会话到期断开；`orders.confirmed` 只含计数/类型，绝不含指令正文 |
 | `GET /games/{gameId}/me/devices` | 已绑定 | 列出当前玩家的可信设备（不含凭证/哈希） |
-| `POST /games/{gameId}/me/device-pairings` | 已绑定 | 签发一次性短时配对码（默认 10 分钟，Crockford Base32 `XXXX-XXXX`）；支持幂等键；明文不落库，由服务端密钥与记录 id 确定性派生 |
+| `POST /games/{gameId}/me/device-pairings` | 已绑定 | 签发一次性短时配对码（6 位数字，默认 3 分钟有效）；支持幂等键；明文不落库，由服务端密钥与记录 id 确定性派生 |
 | `POST /games/{gameId}/device-pairings/{code}/redeem` | 设备会话 | 新浏览器兑换配对码成为同一玩家可信设备；错误/过期/已用/签发设备已撤销统一 `400 PAIRING_CODE_INVALID` |
 | `DELETE /games/{gameId}/me/devices/{deviceId}` | 已绑定 | 撤销设备并立即吊销其全部会话与 SSE 连接；最后一台返回 `409 LAST_DEVICE` |
 | `GET /health` | 无 | 存活检查 |
@@ -205,7 +205,7 @@ pnpm --filter @geo/api cli -- list-games
 
 - **定位门禁**：检查安全上下文（HTTPS 或 localhost）与 Geolocation 权限；拒绝时展示逐步授权引导与重试，**不使用 IP 粗定位降级**，未授权前不渲染地图/游戏内容；已绑定设备权限已授权但室内无 fix 仍可进入（Chromium 通过 Permissions API 判定；Safari 无该 API 时在显式尝试后提供“已授权但无信号，直接进入”）。
 - **设备身份**：设备凭证存 IndexedDB；会话令牌只在内存（Zustand，不持久化）。普通 HTTP 401 自动用设备凭证换新会话并重试一次；`DEVICE_REVOKED` 或收到针对本设备的 `device.revoked` 事件时立即清空会话、删除已撤销凭证、注册新的未绑定设备并退回认领/配对页。
-- **认领 / 配对页**：门禁通过后自动用已有的新鲜高精度定位查询命中的可认领身份；否则按钮获取一次新定位。页面先展示“你的身份”；同时命中多个身份时显示身份列表供玩家选择并确认认领。精度/新鲜度本地预检，失败只展示统一文案；配对码输入自动格式化并在服务端做同形字符归一化（O→0、I/L→1）。
+- **认领 / 配对页**：门禁通过后自动用已有的新鲜高精度定位查询命中的可认领身份；否则按钮获取一次新定位。页面先展示“你的身份”；同时命中多个身份时显示身份列表供玩家选择并确认认领。精度/新鲜度本地预检，失败只展示统一文案；配对码输入自动过滤非数字（6 位数字）。
 - **全屏地图壳**：MapLibre GL JS 占满 `100dvh`；`dragRotate`/旋转手势关闭；支持单指拖动、双指缩放；底图样式 URL 来自主题清单，底图加载失败时保留主题化 CSS 地图纹理与全部覆盖层。城池/部队用 44×44 可点击 DOM Marker 绘制（都城徽标、势力色、我方高亮、选中高亮；驻城部队呈扇形排布避免遮挡城池；野外单位按经纬度落点）。顶部显示游戏内时间/回合/阶段、连接状态与当前玩家，提供“回到我的位置”（请求新定位，失败时可回退上次定位）与“设备”入口。所有动态文本均以文本节点渲染，不使用 `innerHTML`。
 - **底部抽屉**：可拖动/点击把手的三个停靠位（收起/半开/全开）；未选中实体时提供「世界 / 指令 / 战报」三个页签。
   - 「世界」展示我的玩家卡、`current_state` 叙事/关键事实/未决之事（标注截至回合）、城池目录；点击城池/部队/物品展示主题化属性、归属、驻扎关系与跳转；物资直接归属玩家（阵营），`ownerPlayerId` 为 `null` 表示尚未归属；自己的部队出现“下达指令”，点击后跳到指令页签并聚焦该单位。地图空白处轻点收起抽屉并取消选中。遵守 `safe-area-inset-*`。

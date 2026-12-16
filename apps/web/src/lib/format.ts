@@ -59,18 +59,13 @@ export function verdictMeta(verdict: string): { label: string; tone: 'ok' | 'par
   }
 }
 
-/** Uppercase, strip separators and cap at 8 chars, displaying XXXX-XXXX when possible. */
+/** Keep only digits and cap the pairing code at 6 digits. */
 export function formatPairingInput(raw: string): string {
-  const clean = raw
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, 8);
-  if (clean.length <= 4) return clean;
-  return `${clean.slice(0, 4)}-${clean.slice(4)}`;
+  return raw.replace(/\D/g, '').slice(0, 6);
 }
 
 export function pairingDigits(formatted: string): string {
-  return formatted.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return formatted.replace(/\D/g, '');
 }
 
 export function unitTypeLabel(theme: ThemePublicManifest, typeId: string): string {

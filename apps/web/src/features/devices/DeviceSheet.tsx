@@ -13,7 +13,7 @@ export function DeviceSheet({
   theme,
 }: {
   gameId: string;
-  theme: Pick<ThemePublicManifest, 'id' | 'map'>;
+  theme: Pick<ThemePublicManifest, 'id' | 'map' | 'terms'>;
 }) {
   const setDeviceSheetOpen = useAppStore((s) => s.setDeviceSheetOpen);
   const currentDeviceId = useAppStore((s) => s.device?.id ?? null);
@@ -103,7 +103,7 @@ export function DeviceSheet({
       <BottomSheet
         theme={theme}
         eyebrow="TRUSTED DEVICES"
-        title="可信设备"
+        title={theme.terms.trustedDevice}
         onClose={close}
         closeLabel="关闭设备面板"
         actions={[
@@ -142,7 +142,7 @@ export function DeviceSheet({
             </p>
           ) : null}
           <p className="sheet-hint">
-            在另一台浏览器完成定位门禁后，于「输入配对码」处填写。配对码默认 10 分钟内有效。
+            在另一台浏览器完成定位门禁后，于「输入配对码」处填写。配对码为 6 位数字，3 分钟内有效。
           </p>
         </section>
 

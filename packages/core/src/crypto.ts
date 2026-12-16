@@ -95,35 +95,35 @@ export function verifySessionToken(
 
 // ---------------------------------------------------------------------------
 // One-time pairing codes
-// Crockford base32 without I, L, O, U; 40 bits of entropy in 8 characters.
+// Six digits (typing-friendly on phones); ~20 bits of entropy, protected by
+// short TTL (3 minutes by default) and per-device/IP rate limits.
 // ---------------------------------------------------------------------------
 
-const PAIRING_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-export const PAIRING_CODE_LENGTH = 8;
+export const PAIRING_CODE_LENGTH = 6;
 
 /** Deterministically derive the human code from a random pairing record id. */
 export function derivePairingCode(secret: string, pairingId: string): string {
-  const digest = createHmac('sha256', secret).update(`pairing-code:${pairingId}`, 'utf8').digest();
   let raw = '';
-  for (let i = 0; i < PAIRING_CODE_LENGTH; i += 1) {
-    // 256 is divisible by 32, so modulo introduces no bias.
-    raw += PAIRING_ALPHABET[(digest[i] ?? 0) % PAIRING_ALPHABET.length];
+  let round = 0;
+  while (raw.length < PAIRING_CODE_LENGTH) {
+    const input = round === 0 ? `pairing-code:${pairingId}` : `pairing-code:${pairingId}:${round}`;
+    const digest = createHmac('sha256', secret).update(input, 'utf8').digest();
+    for (const byte of digest) {
+      // Rejection sampling keeps every digit uniform (250 is a multiple of 10).
+      if (byte >= 250) continue;
+      raw += String(byte % 10);
+      if (raw.length === PAIRING_CODE_LENGTH) break;
+    }
+    round += 1;
   }
-  return `${raw.slice(0, 4)}-${raw.slice(4)}`;
+  return raw;
 }
 
-/** Normalize user input (case, dashes, common look-alikes). Returns null if invalid. */
+/** Normalize user input (whitespace, dashes). Returns null if invalid. */
 export function normalizePairingCode(input: string): string | null {
-  const cleaned = input
-    .toUpperCase()
-    .replace(/[\s-]+/g, '')
-    .replace(/O/g, '0')
-    .replace(/[IL]/g, '1');
-  if (cleaned.length !== PAIRING_CODE_LENGTH) return null;
-  for (const ch of cleaned) {
-    if (!PAIRING_ALPHABET.includes(ch)) return null;
-  }
-  return `${cleaned.slice(0, 4)}-${cleaned.slice(4)}`;
+  const cleaned = input.replace(/[\s-]+/g, '');
+  if (!new RegExp(`^\\d{${PAIRING_CODE_LENGTH}}$`).test(cleaned)) return null;
+  return cleaned;
 }
 
 /** Hash used at rest; keyed by server secret so a DB leak alone cannot brute force codes. */

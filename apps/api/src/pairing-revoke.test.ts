@@ -111,7 +111,7 @@ describe('P0 trusted devices: pairing, redemption, revocation, SSE', () => {
     const key = 'pairing-key-0001';
     const created = await createPairing(ctx, owner.token, { ttlSeconds: 300 }, key);
     expect(created.statusCode).toBe(201);
-    expect(created.body.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
+    expect(created.body.code).toMatch(/^\d{6}$/);
     expect(created.body.ttlSeconds).toBe(300);
     const ttlMs = new Date(created.body.expiresAt).getTime() - Date.now();
     expect(ttlMs).toBeGreaterThan(250_000);
@@ -133,19 +133,22 @@ describe('P0 trusted devices: pairing, redemption, revocation, SSE', () => {
     const idemRows = await ctx.db.execute(sql`select response_body::text as body from idempotency_keys`);
     expect(String((idemRows.rows[0] as { body: string }).body)).not.toContain(created.body.code);
 
-    // Default body-less request also works.
+    // Default body-less request also works and expires in three minutes.
     const defaultTtl = await createPairing(ctx, owner.token);
     expect(defaultTtl.statusCode).toBe(201);
-    expect(defaultTtl.body.ttlSeconds).toBe(600);
+    expect(defaultTtl.body.ttlSeconds).toBe(180);
+    const defaultTtlMs = new Date(defaultTtl.body.expiresAt).getTime() - Date.now();
+    expect(defaultTtlMs).toBeGreaterThan(175_000);
+    expect(defaultTtlMs).toBeLessThanOrEqual(180_000);
     expect(defaultTtl.body.code).not.toBe(created.body.code);
 
     // New browser: invalid code first (uniform failure), then valid code.
     const second = await registerActor(ctx.app, ctx.gameId, '备用浏览器');
-    const invalid = await redeem(ctx, second.token, 'AAAA-AAAA');
+    const invalid = await redeem(ctx, second.token, '12345A');
     expect(invalid.statusCode).toBe(400);
     expect(invalid.body.code).toBe('PAIRING_CODE_INVALID');
 
-    const normalizedInput = created.body.code.replace('-', '').toLowerCase();
+    const normalizedInput = ` ${created.body.code.slice(0, 3)}-${created.body.code.slice(3)} `;
     const redeemed = await redeem(ctx, second.token, normalizedInput);
     expect(redeemed.statusCode).toBe(200);
     expect(redeemed.body.bound).toBe(true);
@@ -257,7 +260,7 @@ describe('P0 trusted devices: pairing, redemption, revocation, SSE', () => {
     expect(expiredRes.statusCode).toBe(400);
     expect(expiredRes.body.code).toBe('PAIRING_CODE_INVALID');
 
-    const unknown = await redeem(ctx, a2.token, 'ZZZZ-ZZZZ');
+    const unknown = await redeem(ctx, a2.token, '000000');
     expect(unknown.statusCode).toBe(400);
     expect(unknown.body.code).toBe('PAIRING_CODE_INVALID');
 

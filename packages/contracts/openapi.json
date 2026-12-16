@@ -366,6 +366,9 @@
           "capital": {
             "type": "string"
           },
+          "trustedDevice": {
+            "type": "string"
+          },
           "turn": {
             "type": "string"
           },
@@ -383,6 +386,7 @@
           "unit",
           "item",
           "capital",
+          "trustedDevice",
           "turn",
           "gameTime",
           "world"

@@ -181,7 +181,7 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
   const handleRedeem = useCallback(
     async (event: FormEvent) => {
       event.preventDefault();
-      if (pairingDigits(codeInput).length !== 8 || redeeming) return;
+      if (pairingDigits(codeInput).length !== 6 || redeeming) return;
       setRedeeming(true);
       setPairMessage(null);
       try {
@@ -347,7 +347,7 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
 
         <Panel theme={theme} step="02" title="输入配对码" className="onboarding-panel-card">
           <p>
-            在一台已绑定的设备上打开「设备」生成一次性配对码（默认 10 分钟内有效）。
+            在一台已绑定的设备上打开「{theme.terms.trustedDevice}」生成一次性配对码（6 位数字，3 分钟内有效）。
             输入后，这个浏览器会成为同一{theme.terms.player}的新可信设备，不需要位于围栏内。
           </p>
           <form className="pairing-form" onSubmit={(event) => void handleRedeem(event)}>
@@ -359,13 +359,12 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
               className="pairing-input"
               value={codeInput}
               onChange={(event) => setCodeInput(formatPairingInput(event.target.value))}
-              placeholder="XXXX-XXXX"
-              inputMode="text"
-              autoCapitalize="characters"
+              placeholder="000000"
+              inputMode="numeric"
+              pattern="[0-9]*"
               autoComplete="off"
-              autoCorrect="off"
               spellCheck={false}
-              maxLength={9}
+              maxLength={6}
               aria-invalid={pairMessage ? true : undefined}
             />
             <GameButton
@@ -373,7 +372,7 @@ export function OnboardingScreen({ gameId, publicGame }: OnboardingScreenProps) 
               type="submit"
               variant="secondary"
               block
-              disabled={pairingDigits(codeInput).length !== 8 || busy}
+              disabled={pairingDigits(codeInput).length !== 6 || busy}
             >
               {redeeming ? (
                 <>
